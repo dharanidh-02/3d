@@ -1,0 +1,8 @@
+/*
+ * Self-hosted display + body fonts (bundled from npm, no external requests).
+ */
+@import "@fontsource-variable/bricolage-grotesque/wght.css";
+@import "@fontsource-variable/source-sans-3/wght.css";
+
+.ff-bricolage { --font-bricolage: "Bricolage Grotesque Variable"; }
+.ff-source-sans { --font-source-sans: "Source Sans 3 Variable"; }

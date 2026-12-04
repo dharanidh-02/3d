@@ -1,0 +1,10 @@
+@import "tailwindcss";
+@import "../platform/styles/fonts.css";
+@import "../platform/styles/engine.css";
+
+/* Class-based dark mode on <html class="dark">. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+body {
+  margin: 0;
+}

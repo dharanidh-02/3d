@@ -1,0 +1,265 @@
+/**
+ * Automation track. Research §5.1 gives ten steps for the Automation Engineer branch;
+ * each step is one unit, in the research order.
+ */
+
+import { research } from '../../../../industry-map/data/explorerSources';
+import { SRC_TASKS, explore, lab, q, t, type UnitDef } from '../builder';
+
+const SRC_TASKS_2 = research('§5.2', 52, 'finding', 'Network diagnostics, OEE analysis and virtual commissioning tasks');
+
+export const AUTOMATION_UNITS: UnitDef[] = [
+    {
+        title: 'Electrical basics',
+        steps: ['Electrical basics'],
+        level: 'L0',
+        minutes: 90,
+        description: 'The electrical ideas and cabinet components behind every automated machine.',
+        objectives: ['Relate voltage, current, resistance and power', 'Identify the power components of a control cabinet'],
+        topics: [
+            t('Voltage, current and power', 'Voltage drives current through a resistance, and electrical power is voltage multiplied by current.', ['Apply the relation between voltage, current and resistance']),
+            t('Control cabinet power', 'A cabinet takes mains power through a disconnect and breakers, and a power supply provides the low-voltage control supply.', ['Name the job of the disconnect, breaker, contactor and control power supply'], { components: ['main-disconnect', 'circuit-breaker', 'contactor', 'power-supply-24v'] }),
+            t('Reading electrical drawings (overview)', 'Electrical drawings show how every device is supplied and connected.', ['Find a device and its connections on a schematic'], { optional: true, refs: ['tool-eplan-electrical'] }),
+        ],
+        activities: [
+            explore('component-identification', 'parts-explorer', 'Identify the power components of a control cabinet', ['Open Parts Explorer and filter by the type "Power and networks".', 'Open the main disconnect, circuit breaker, contactor and 24 V power supply.', 'Read what each one is for.'], 'You can name each cabinet power component and its job.'),
+        ],
+        questions: [
+            q('What is a circuit breaker for?', ['To measure motor speed', 'To disconnect a circuit automatically when the current is too high', 'To store the PLC program', 'To filter compressed air'], 1, 'A breaker protects wiring and devices by opening on overcurrent.'),
+            q('Which relation links voltage (V), current (I) and resistance (R)?', ['V = I × R', 'V = I ÷ R', 'V = R ÷ I', 'V = I + R'], 0, 'Ohm\'s law: V = I × R.'),
+            q('Why do control circuits normally use a separate low-voltage supply?', ['It makes motors more powerful', 'It is safer for people and suits sensors and controller inputs and outputs', 'It removes the need for wiring', 'It increases the mains frequency'], 1, 'Low-voltage control circuits reduce shock risk and match the devices they supply.'),
+        ],
+        competencies: ['industrial-automation', 'component-identification'],
+        modules: ['parts-explorer'],
+    },
+    {
+        title: 'Sensors and I/O',
+        steps: ['sensors and I/O'],
+        level: 'L1',
+        minutes: 90,
+        description: 'How a machine senses its state and how those signals reach the controller.',
+        objectives: ['Choose a discrete sensor for a detection task', 'Distinguish digital and analog inputs and outputs', 'Explain why I/O is checked before a sequence is run'],
+        topics: [
+            t('Discrete sensors', 'Photoelectric sensors, proximity sensors and limit switches tell the controller whether a part or a mechanism is present.', ['Match a sensor to a target material and distance'], { components: ['photoelectric-sensor', 'proximity-sensor', 'limit-switch'], experiments: ['exp-sensor-photoeye-reliability'] }),
+            t('Digital and analog I/O', 'Digital I/O carries two-state signals and analog I/O carries a continuous value; remote I/O places the modules near the devices.', ['Classify a signal as digital or analog'], { content: 'topic-plc-architecture-scan', components: ['digital-io-module', 'analog-io-module', 'remote-io', 'io-link-master'] }),
+            t('I/O checkout', 'Before a sequence is run, every signal is proved to reach the right address.', ['Describe how an input and an output are checked'], { experiments: ['exp-plc-io-checkout'], sources: [SRC_TASKS] }),
+        ],
+        activities: [
+            explore('knowledge-exploration', 'parts-explorer', 'Trace a sensor to the PLC', ['Open Parts Explorer and open the photoelectric sensor.', 'In the connection explorer, trace a chain to the PLC.', 'Note each device the signal passes through.'], 'You can describe the route a sensor signal takes to the controller.'),
+            lab('exp-sensor-photoeye-reliability', 'sensor-experiment'),
+            lab('exp-plc-io-checkout', 'machine-operation-exercise'),
+        ],
+        questions: [
+            q('What does a digital input represent?', ['A continuously varying value', 'One of two states, such as part present or not present', 'A motor speed in revolutions per minute', 'A network address'], 1, 'A digital input is on or off.'),
+            q('Which signal needs an analog input?', ['A door-closed switch', 'An emergency stop button', 'A pressure transmitter', 'A start push button'], 2, 'Pressure is a continuous quantity, so it needs an analog input.'),
+            q('What is the purpose of an I/O checkout?', ['To prove that each signal reaches the correct controller address before the sequence is run', 'To tune the servo loop', 'To measure cycle time', 'To update the HMI graphics'], 0, 'I/O checkout finds wiring and addressing errors before automatic operation.'),
+        ],
+        competencies: ['sensor-integration', 'industrial-automation'],
+        modules: ['parts-explorer', 'control-logic-lab'],
+        sourceModules: ['mod-auto-plc-io'],
+    },
+    {
+        title: 'Pneumatics',
+        steps: ['pneumatics'],
+        level: 'L1',
+        minutes: 90,
+        description: 'Compressed air as a source of motion: air preparation, valves, cylinders and vacuum.',
+        objectives: ['Follow the air path from supply to actuator', 'Relate cylinder force to pressure and piston area'],
+        topics: [
+            t('Air preparation', 'An air preparation unit filters the air and regulates its pressure before it reaches valves and actuators.', ['Explain why air is filtered and regulated'], { components: ['frl-unit'] }),
+            t('Valves and cylinders', 'A directional valve switches air to a cylinder, which converts pressure into linear force.', ['Explain how a controller output moves a cylinder'], { content: 'topic-vfd-conveyors-pneumatics', components: ['pneumatic-valve', 'pneumatic-cylinder'], experiments: ['exp-gripper-pneumatic-grip-force'] }),
+            t('Vacuum gripping', 'A vacuum gripper holds a part by the pressure difference across its suction cups.', ['Explain what limits the load a vacuum gripper can hold'], { components: ['vacuum-gripper'], machines: ['M11'], experiments: ['exp-gripper-vacuum-design', 'exp-gripper-vacuum-drop-diagnosis'] }),
+        ],
+        activities: [
+            explore('component-identification', 'parts-explorer', 'Follow the air path', ['Open Parts Explorer and open the air preparation (FRL) unit.', 'Use its connections to reach the pneumatic valve and then the pneumatic cylinder.', 'Note what each one does to the air.'], 'You can describe the air path from supply to actuator.'),
+            lab('exp-gripper-pneumatic-grip-force', 'engineering-calculation'),
+            lab('exp-gripper-vacuum-drop-diagnosis', 'fault-diagnosis'),
+        ],
+        questions: [
+            q('What does an air preparation (FRL) unit do?', ['Filters the air, regulates its pressure and may add lubrication', 'Converts air to electricity', 'Measures part position', 'Stores the PLC program'], 0, 'FRL stands for filter, regulator, lubricator.'),
+            q('What does a directional control valve do?', ['Measures air temperature', 'Switches the air flow to extend or retract an actuator', 'Raises the supply pressure', 'Detects parts on a conveyor'], 1, 'The valve routes air to one side of the actuator or the other.'),
+            q('The force of a pneumatic cylinder depends mainly on:', ['Air pressure and piston area', 'Hose colour and length', 'PLC scan time', 'Network speed'], 0, 'Force = pressure × piston area.'),
+        ],
+        competencies: ['industrial-automation', 'component-identification'],
+        modules: ['parts-explorer'],
+        sourceModules: ['mod-auto-drives-hmi-networks'],
+    },
+    {
+        title: 'Motors and variable frequency drives',
+        steps: ['motors and VFDs'],
+        level: 'L1',
+        minutes: 90,
+        description: 'The motors that move conveyors and machines, and the drives that set their speed.',
+        objectives: ['Explain what a variable frequency drive does', 'Compare an induction motor with a servo motor'],
+        topics: [
+            t('Induction motors', 'The AC induction motor is the common motor for conveyors, pumps and fans.', ['Name typical uses of an induction motor'], { components: ['induction-motor'] }),
+            t('Variable frequency drives', 'A variable frequency drive changes the frequency of the supply to the motor to set its speed, and ramps it up and down.', ['Explain how a drive changes motor speed'], { content: 'topic-vfd-conveyors-pneumatics', components: ['variable-frequency-drive'] }),
+            t('Conveyors', 'A conveyor moves product between stations and is usually driven by a motor and drive under controller command.', ['Describe how a conveyor is started, stopped and monitored'], { components: ['conveyor'], machines: ['M14'], experiments: ['exp-line-conveyor-obstruction'] }),
+        ],
+        activities: [
+            explore('component-identification', 'parts-explorer', 'Compare an induction motor with a servo motor', ['Open Parts Explorer and open the induction motor.', 'Open the servo motor.', 'Compare what each is used for and what each connects to.'], 'You can say when an induction motor with a drive is used and when a servo motor is needed.'),
+            lab('exp-line-conveyor-obstruction', 'fault-diagnosis'),
+        ],
+        questions: [
+            q('How does a variable frequency drive change the speed of an AC motor?', ['By changing the frequency of the supply to the motor', 'By changing the motor colour code', 'By adding a gearbox', 'By switching the motor off and on rapidly by hand'], 0, 'Motor speed follows supply frequency, which the drive controls.'),
+            q('Which is a typical use of an induction motor with a drive?', ['Precise positioning of a robot wrist', 'Running a conveyor at an adjustable speed', 'Measuring joint torque', 'Reading a barcode'], 1, 'Conveyors, pumps and fans are typical induction-motor loads.'),
+            q('Why does a drive use an acceleration ramp?', ['To limit mechanical shock and current when starting', 'To increase the supply voltage', 'To make the motor quieter at rest', 'To detect parts'], 0, 'A ramp brings the load up to speed gradually.'),
+        ],
+        competencies: ['industrial-automation', 'motion-kinematics'],
+        modules: ['parts-explorer', 'process-production-lab'],
+        sourceModules: ['mod-auto-drives-hmi-networks'],
+    },
+    {
+        title: 'PLC programming: ladder, Structured Text and SFC',
+        steps: ['PLC (ladder → ST → SFC)'],
+        level: 'L2',
+        minutes: 180,
+        description: 'How a PLC works and how its program is written in the IEC 61131-3 languages.',
+        objectives: ['Explain the PLC scan cycle', 'Read simple ladder logic', 'Choose between ladder, Structured Text and SFC for a task'],
+        topics: [
+            t('PLC architecture and scan cycle', 'A PLC repeats a scan: it reads the inputs, executes the program and updates the outputs.', ['Put the scan cycle steps in order'], { content: 'topic-plc-architecture-scan', components: ['plc'], machines: ['M6'] }),
+            t('Ladder logic', 'Ladder logic draws the program as rungs of contacts and coils, with timers and counters.', ['Read a rung with series and parallel contacts'], { content: 'topic-iec61131-ladder-st', refs: ['std-iec-61131-3', 'tool-plc-vendor-ides', 'oss-openplc'], experiments: ['exp-plc-conveyor-sort'] }),
+            t('Structured Text', 'Structured Text is a text language suited to calculations, loops and data handling.', ['Say when Structured Text is a better fit than ladder'], { refs: ['std-iec-61131-3', 'tool-codesys'] }),
+            t('Sequential Function Chart and sequences', 'A sequence is written as steps and transitions, and each step needs a timeout so that a stuck sequence raises an alarm.', ['Describe a step and a transition', 'Explain why steps need timeouts'], { refs: ['std-iec-61131-3'], experiments: ['exp-plc-stuck-sequence'], sources: [SRC_TASKS] }),
+        ],
+        activities: [
+            explore('knowledge-exploration', 'reference-library', 'Read the IEC 61131-3 entry', ['Open the Reference Library and go to standards.', 'Open IEC 61131-3.', 'Note what the standard covers.'], 'You can say what IEC 61131-3 standardises.'),
+            explore('product-teardown-exploration', 'product-teardowns', 'Explore the PLC cell', ['Open Product Teardowns and choose the PLC cell.', 'Step through its parts.', 'Find the controller, the I/O and the operator panel.'], 'You can find the PLC, its I/O and the HMI in a complete cell.'),
+            lab('exp-plc-conveyor-sort', 'plc-programming-exercise'),
+            lab('exp-plc-stuck-sequence', 'plc-programming-exercise'),
+        ],
+        questions: [
+            q('In what order does a PLC scan run?', ['Update outputs, read inputs, execute program', 'Read inputs, execute program, update outputs', 'Execute program, read inputs, update outputs', 'Read inputs, update outputs, execute program'], 1, 'Each scan reads inputs, executes the program, then writes outputs.'),
+            q('In ladder logic, two normally open contacts in series act as:', ['A logical OR', 'A logical AND', 'A timer', 'A counter'], 1, 'Both contacts must be closed for the rung to be true.'),
+            q('Which IEC 61131-3 language is built from steps and transitions?', ['Ladder Diagram', 'Structured Text', 'Sequential Function Chart', 'Function Block Diagram'], 2, 'Sequential Function Chart describes a sequence as steps and transitions.'),
+        ],
+        competencies: ['plc-programming', 'industrial-automation'],
+        modules: ['reference-library', 'product-teardowns', 'control-logic-lab'],
+        sourceModules: ['mod-auto-plc-io'],
+        practicalAssessments: ['assess-auto-plc'],
+    },
+    {
+        title: 'HMI and SCADA',
+        steps: ['HMI/SCADA'],
+        level: 'L2',
+        minutes: 90,
+        description: 'How operators see and control a machine, and how a plant supervises many machines.',
+        objectives: ['Explain the role of an HMI', 'Explain what SCADA adds above individual machines', 'Describe a useful alarm'],
+        topics: [
+            t('Operator panels', 'An HMI panel shows the machine state and lets the operator start, stop and adjust it.', ['List what an operator needs to see on a machine screen'], { content: 'topic-hmi-scada-industrial-networks', components: ['hmi-panel'], machines: ['M6'] }),
+            t('Alarms and supervision', 'A SCADA system collects data from many controllers for supervision, alarms and history.', ['Describe what makes an alarm useful to an operator'], { refs: ['tool-grafana-monitoring'] }),
+        ],
+        activities: [
+            explore('knowledge-exploration', 'parts-explorer', 'Read the HMI panel record and its connections', ['Open Parts Explorer and open the HMI panel.', 'Read what it does.', 'Open its connections and note which devices it exchanges data with.'], 'You can explain what an HMI talks to and why.'),
+        ],
+        questions: [
+            q('What is an HMI for?', ['Supplying power to the drives', 'Letting the operator see the machine state and control it', 'Detecting people in the cell', 'Reducing motor speed mechanically'], 1, 'HMI stands for human-machine interface.'),
+            q('What does a SCADA system add above individual machine controllers?', ['Supervision, alarms and data collection across many controllers', 'More motor torque', 'Faster PLC scans', 'A replacement for safety devices'], 0, 'SCADA supervises and records data from many controllers.'),
+            q('Which alarm message is most useful to an operator?', ['"Fault"', '"Error 17"', '"Conveyor 2 jam at the diverter: clear the part and press reset"', '"Check machine"'], 2, 'A good alarm says what happened, where, and what to do.'),
+        ],
+        competencies: ['industrial-automation'],
+        modules: ['parts-explorer', 'control-logic-lab'],
+        sourceModules: ['mod-auto-drives-hmi-networks'],
+    },
+    {
+        title: 'Industrial networks',
+        steps: ['networks'],
+        level: 'L2',
+        minutes: 120,
+        description: 'How controllers, drives, I/O and panels exchange data, and how network faults are found.',
+        objectives: ['Explain why industrial networks need timely delivery', 'Describe how a communication fault is diagnosed', 'Name the standard family for industrial cyber security'],
+        topics: [
+            t('Industrial Ethernet', 'Industrial Ethernet protocols carry cyclic data between controllers, drives and I/O within a known time.', ['Explain the role of a switch in a machine network'], { content: 'topic-hmi-scada-industrial-networks', components: ['industrial-ethernet-switch', 'communication-module'], refs: ['oss-open62541'] }),
+            t('Network diagnostics', 'An intermittent communication drop is found with error counters and packet captures.', ['Describe the evidence used to find an intermittent drop'], { refs: ['tool-wireshark'], sources: [SRC_TASKS_2] }),
+            t('OT security (overview)', 'IEC 62443 is the standard family for the cyber security of industrial automation and control systems.', ['Explain why a machine network is separated from the office network'], { optional: true, refs: ['std-iec-62443-3-2', 'std-iec-62443-3-3'] }),
+        ],
+        activities: [
+            explore('knowledge-exploration', 'reference-library', 'Look up Wireshark and IEC 62443', ['Open the Reference Library.', 'Open Wireshark in the engineering tools.', 'Open an IEC 62443 standard and note what it covers.'], 'You can say what a packet capture tool is for and what IEC 62443 addresses.'),
+        ],
+        questions: [
+            q('Why do industrial control networks need data delivered within a known time?', ['Because control and safety decisions depend on fresh data every cycle', 'Because cables are short', 'Because operators type slowly', 'Because it lowers the supply voltage'], 0, 'Late data means late or wrong control actions.'),
+            q('What does an industrial Ethernet switch do?', ['Converts air pressure to force', 'Forwards data between the network devices connected to it', 'Stores the robot program', 'Measures motor current'], 1, 'A switch connects devices and forwards frames between them.'),
+            q('What does the IEC 62443 family of standards address?', ['PLC programming languages', 'Safety distances for light curtains', 'Cyber security of industrial automation and control systems', 'Robot payload ratings'], 2, 'IEC 62443 covers security for industrial automation and control systems.'),
+        ],
+        competencies: ['industrial-automation', 'troubleshooting'],
+        modules: ['reference-library', 'networks-protocols-lab'],
+        sourceModules: ['mod-auto-drives-hmi-networks'],
+        practicalAssessments: ['assess-auto-network'],
+    },
+    {
+        title: 'Safety circuits',
+        steps: ['safety circuits'],
+        level: 'L3',
+        minutes: 120,
+        description: 'The devices and logic that protect people, and how a safeguard is positioned.',
+        objectives: ['Explain why safety circuits use two channels', 'Explain what sets a safety distance', 'Separate process interlocks from safety functions'],
+        topics: [
+            t('Safety devices and safety logic', 'Emergency stops, interlocks and light curtains report to a safety relay or safety PLC, which removes the hazard.', ['Name the input, logic and output parts of a safety function'], { content: 'topic-industrial-safety-systems', components: ['emergency-stop', 'safety-relay', 'safety-plc', 'safety-interlock', 'light-curtain'], machines: ['M8'], refs: ['std-iso-13849-1', 'std-iso-13849-2'], experiments: ['exp-safety-estop-interlock-validation'] }),
+            t('Safety distance', 'A safeguard must be far enough from the hazard that the machine stops before a person can reach it.', ['Name the two quantities that set the safety distance'], { components: ['safety-laser-scanner'], machines: ['M7'], refs: ['std-iso-13855'], experiments: ['exp-safety-scanner-field-sizing'], sources: [SRC_TASKS] }),
+            t('Interlocks in the sequence', 'A process interlock prevents a wrong machine action; a safety function protects people and must be built from safety-rated devices.', ['Give one example of a process interlock and one of a safety function']),
+        ],
+        activities: [
+            explore('product-teardown-exploration', 'product-teardowns', 'Explore the safety laser scanner', ['Open Product Teardowns and choose the safety laser scanner.', 'Step through its parts.', 'Read how it detects a person and what it signals.'], 'You can explain what a safety scanner detects and what it sends to the safety logic.'),
+            lab('exp-safety-scanner-field-sizing', 'engineering-calculation'),
+            lab('exp-safety-estop-interlock-validation', 'safety-exercise'),
+        ],
+        questions: [
+            q('Why do safety circuits commonly use two channels?', ['To make the machine run faster', 'So that a single fault does not cause the loss of the safety function, and the fault can be detected', 'To reduce the cable cost', 'To power the HMI'], 1, 'Redundancy with monitoring keeps the safety function working after one fault and reveals the fault.'),
+            q('Which two quantities are used to size a safety scanner field?', ['Stopping time and approach speed', 'Motor power and gearbox ratio', 'Screen size and resolution', 'Air pressure and piston area'], 0, 'The research task: size a scanner field from stopping time and approach speed.', SRC_TASKS),
+            q('Where must a function that protects people be implemented?', ['In the HMI screen logic', 'In ordinary PLC program logic only', 'In safety-rated devices such as a safety relay or safety PLC', 'In the SCADA historian'], 2, 'Safety functions need safety-rated components; ordinary logic is not sufficient.'),
+        ],
+        competencies: ['safety-awareness', 'industrial-automation'],
+        modules: ['product-teardowns', 'safety-procedures-lab', 'reference-library'],
+        sourceModules: ['mod-auto-safety-integration'],
+        practicalAssessments: ['assess-auto-safety'],
+    },
+    {
+        title: 'Virtual commissioning',
+        steps: ['virtual commissioning'],
+        level: 'L3',
+        minutes: 120,
+        description: 'Testing the control program against a simulated machine before it reaches site.',
+        objectives: ['Explain what virtual commissioning is', 'State what it does not replace'],
+        topics: [
+            t('What virtual commissioning is', 'The real control program is connected to a simulated model of the machine so that logic errors are found before go-live.', ['Explain what is real and what is simulated'], { content: 'topic-production-line-integration', refs: ['tool-olp-vc-suites'], sources: [SRC_TASKS_2] }),
+            t('Testing logic against a simulated plant', 'Test cases drive the model through normal and fault conditions and the program response is checked.', ['Write a test case for a fault condition'], { experiments: ['exp-vc-logic-bug-hunt'] }),
+        ],
+        activities: [
+            explore('knowledge-exploration', 'industry-map', 'Find commissioning in the robot cell lifecycle', ['Open Industry Map and go to the robot cell lifecycle.', 'Find the simulation and commissioning stages.', 'Read what is proved at each.'], 'You can say where virtual commissioning sits in the cell lifecycle.'),
+            lab('exp-vc-logic-bug-hunt', 'simulation-activity'),
+        ],
+        questions: [
+            q('What is virtual commissioning?', ['Commissioning carried out by video call', 'Testing the real control program against a simulated machine before go-live', 'Replacing the PLC with a simulator in production', 'Training operators on the HMI'], 1, 'The research task: connect the PLC to the twin and find logic errors before go-live.', SRC_TASKS_2),
+            q('What is the main benefit of virtual commissioning?', ['Logic errors are found before the machine is on site', 'The machine needs no safety devices', 'Motors use less energy', 'Wiring is no longer needed'], 0, 'Fewer errors remain to be found on site.'),
+            q('What is still required after virtual commissioning?', ['Nothing further', 'Commissioning and safety validation on the real equipment', 'Only a software backup', 'Only operator training'], 1, 'A simulation does not prove the real wiring, mechanics or safety functions.'),
+        ],
+        competencies: ['commissioning', 'plc-programming'],
+        modules: ['industry-map', 'virtual-commissioning', 'digital-twin'],
+        sourceModules: ['mod-auto-safety-integration'],
+    },
+    {
+        title: 'Line project',
+        steps: ['line project'],
+        level: 'L4',
+        minutes: 180,
+        description: 'A complete line: integrating stations, finding the bottleneck and clearing faults.',
+        objectives: ['Describe how stations are integrated into a line', 'Find a bottleneck and explain OEE', 'Diagnose a stopped line'],
+        topics: [
+            t('Line integration', 'Stations are linked by conveyors and by signal handshakes between the robot and the PLC.', ['Describe a robot and PLC handshake'], { components: ['conveyor', 'plc', 'robot-controller'], machines: ['M14', 'M6'], experiments: ['exp-plc-conveyor-sort'], sources: [SRC_TASKS] }),
+            t('Throughput and OEE', 'The bottleneck station sets line throughput, and OEE combines availability, performance and quality.', ['Identify the bottleneck of a line from station data'], { experiments: ['exp-line-oee-bottleneck'], sources: [SRC_TASKS_2] }),
+            t('Industrial troubleshooting', 'A stopped line is diagnosed from the alarm, the sequence step and the state of the signals.', ['Describe how to find why a sequence is stuck'], { experiments: ['exp-plc-stuck-sequence', 'exp-line-conveyor-obstruction'] }),
+        ],
+        activities: [
+            explore('knowledge-exploration', 'industry-map', 'Walk the production line of the digital factory', ['Open Industry Map and go to the digital factory.', 'Open the production line zone.', 'Note the machines in it and how the zone links to the others.'], 'You can describe the machines of a production line and how it connects to the rest of the factory.'),
+            lab('exp-line-oee-bottleneck', 'simulation-activity'),
+        ],
+        questions: [
+            q('What is the bottleneck of a production line?', ['The fastest station', 'The station that limits the output of the whole line', 'The first station', 'The station with the most sensors'], 1, 'Line output cannot exceed the output of its slowest constraint.'),
+            q('Which three factors does OEE combine?', ['Voltage, current and power', 'Availability, performance and quality', 'Speed, torque and temperature', 'Cost, weight and size'], 1, 'OEE = availability × performance × quality.'),
+            q('What is a robot and PLC handshake?', ['An agreed exchange of signals so that each knows when the other is ready or finished', 'A mechanical coupling between robot and conveyor', 'A type of gripper', 'A network cable'], 0, 'The research task: build and verify a robot and PLC handshake table.', SRC_TASKS),
+        ],
+        competencies: ['industrial-automation', 'troubleshooting', 'commissioning'],
+        modules: ['industry-map', 'process-production-lab'],
+        sourceModules: ['mod-auto-safety-integration'],
+    },
+];
