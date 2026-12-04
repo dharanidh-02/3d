@@ -50,9 +50,9 @@ export const ROBOTICS: SectorConfig = {
             group: 'Main Navigation',
             layer: 'shared',
             phase: 1,
-            summary: 'Open the sector machines in 3D (research §3.5 catalogue M1-M14: industrial robot, cobot, AMR, PLC cell, safety scanner, vision system and more), explode them down to the joint, servo motor and encoder, and read a card for each part.',
-            code: 'features/robotics/product-teardowns/explorer/ui',
-            content: 'features/robotics/content/products.ts',
+            summary: 'Twelve robot families from the research (§2.1, §2.6): articulated, SCARA, Cartesian, delta, cobots, AMRs, AGVs, gantry, palletising, heavy payload, humanoid and legged, specialised. Each generic engineering model opens in a CAD workspace to learn, explore, assemble, operate, repair and customise.',
+            code: 'features/robotics/robot-library',
+            content: 'features/robotics/robot-library/catalogue.ts',
         },
         {
             href: '/parts',

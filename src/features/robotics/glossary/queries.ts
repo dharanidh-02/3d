@@ -8,7 +8,7 @@
 
 import { DEFAULT_KNOWLEDGE_DATASET } from '../knowledge/relationships/graph';
 import { DEFAULT_PARTS_EXPLORER_DATASET } from '../parts-explorer/relationships/engine';
-import { getProductsByComponent } from '../product-teardowns/explorer/queries';
+import { robotNames } from '../parts-explorer/catalogue/locate';
 import { getReferenceById } from '../reference-library/queries/retrieval';
 import { DEFAULT_LEARNING_TRACKS_DATASET } from '../learning-paths/tracks/data/tracks';
 import { DASHBOARD_MODULES } from '../dashboard/registry';
@@ -131,7 +131,7 @@ export function getGlossaryTermDetail(id: string, terms: GlossaryTermRecord[] = 
     const machines = term.machineIds.map((m) => DEFAULT_KNOWLEDGE_DATASET.machines.find((x) => x.id === m)).filter((m): m is NonNullable<typeof m> => !!m).map((m) => ({ id: m.id, name: m.name }));
     const references = term.referenceIds.map((r) => getReferenceById(r)).filter((r): r is NonNullable<typeof r> => !!r).map((r) => ({ id: r.id, name: r.name }));
     const learningUnits = getLearningUnitsForTerm(term);
-    const products = [...new Map(term.componentIds.flatMap((c) => getProductsByComponent(c)).map((p) => [p.id, p])).values()];
+    const robots = [...new Set(term.componentIds.flatMap((c) => robotNames(c)))];
 
     const moduleLinks: GlossaryModuleLink[] = [];
     const link = (moduleId: string, reason: string) => {
@@ -139,7 +139,7 @@ export function getGlossaryTermDetail(id: string, terms: GlossaryTermRecord[] = 
         if (m && m.implementation === 'built' && m.href) moduleLinks.push({ moduleId, name: m.name, icon: m.icon, href: m.href, reason });
     };
     if (components.length) link('parts-explorer', `Component records: ${components.map((c) => c.name).join(', ')}.`);
-    if (products.length) link('product-teardowns', `Found in the teardown of: ${products.map((p) => p.name).join(', ')}.`);
+    if (robots.length) link('product-teardowns', `Found in these robot models: ${robots.join(', ')}.`);
     if (machines.length) link('industry-map', `Machines: ${machines.map((m) => m.name).join('; ')}.`);
     if (learningUnits.length) link('learning-paths', `Taught in: ${learningUnits.map((u) => `${u.title} (${u.pathTitle})`).join('; ')}.`);
     if (references.length) link('reference-library', `References: ${references.map((r) => r.name).join(', ')}.`);

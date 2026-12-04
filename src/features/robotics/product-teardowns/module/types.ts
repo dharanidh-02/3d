@@ -192,6 +192,8 @@ export interface ProductView {
     order: number;
     name: string;
     category: string;
+    /** Optional catalogue grouping supplied by the sector, such as a product family. */
+    catalogueGroup?: string | null;
     badge: string | null;
     rootId: string;
     nodes: NodeView[];
@@ -210,12 +212,43 @@ export interface ProductView {
     model?: SceneModel;
     /** Operating simulation that drives the model. */
     simulation?: ProductSimulation<unknown>;
+    /** Returns the scene for a supported practice configuration. */
+    configureModel?: (configuration: Record<string, string>) => SceneModel;
     /** Engineering workspace description. With it (and a model and simulation) the CAD workspace is shown. */
     cad?: CadProductSpec;
     /** Catalogue card: display title, one-line summary and an optional picture. */
     card?: ProductCard;
     /** Practice programme for Program mode, run through the simulation's controls. */
     programme?: Programme;
+    /** Evidence-backed practice tasks assembled from the sector's shared component records. */
+    practice?: ProductPractice;
+}
+
+export interface PracticeComponentOption {
+    id: string;
+    name: string;
+    familyId: string;
+    compatibleMachineIds: string[];
+}
+
+export interface AssemblyPracticeSlot extends PracticeComponentOption {
+    nodeId: string;
+    parentId: string;
+    parentName: string;
+    candidates: PracticeComponentOption[];
+}
+
+export interface ConfigurationPracticeGroup {
+    id: string;
+    label: string;
+    defaultComponentId: string;
+    options: PracticeComponentOption[];
+}
+
+export interface ProductPractice {
+    machineId: string | null;
+    assemblySlots: AssemblyPracticeSlot[];
+    configurationGroups: ConfigurationPracticeGroup[];
 }
 
 export interface ProductCard {
@@ -230,6 +263,10 @@ export interface TeardownLabels {
     title: string;
     intro: string;
     catalogue: string;
+    catalogueFilterLabel: string;
+    catalogueAllLabel: string;
+    catalogueOpenLabel: string;
+    catalogueBackLabel: string;
     productNumber: (order: number) => string;
     workspace: (name: string) => string;
     schematicNotice: string;
@@ -251,6 +288,8 @@ export interface TeardownLabels {
 export interface TeardownConfig {
     labels: TeardownLabels;
     products: ProductView[];
+    /** Products shown in the main catalogue; other records may support related map views. */
+    catalogueProductIds?: string[];
     /** localStorage key for this browser's record of tours and inspected parts. */
     progressKey: string;
 }

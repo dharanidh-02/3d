@@ -84,6 +84,8 @@ export interface ProductSimulation<S = unknown> {
     initial(): S;
     step(state: S, dtMs: number): S;
     act(state: S, controlId: string, value?: boolean | number | string): S;
+    /** Applies a supported configuration to the simulation, or explains why it was refused. */
+    configure?(state: S, configuration: Record<string, string>): { state: S; accepted: boolean; message: string };
     controls(state: S): ControlView[];
     readouts(state: S): Readout[];
     channels(state: S): Record<string, number>;

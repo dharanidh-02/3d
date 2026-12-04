@@ -5,13 +5,25 @@ import { getNode, getProductHierarchy } from '../explorer/hierarchy';
 import { getAllProducts } from '../explorer/queries';
 import { channelsUsed, motionValues, partOffset, validateScene, type SceneModel, type ScenePart } from '../module/scene';
 import { SIM_TICK_MS, actAll, runFor, type ProductSimulation } from '../module/simulation';
-import { PRODUCT_MODELS } from '../sector/models';
-import { SERVO_PRACTICE, SERVO_SIM, servoReferenceSequence } from '../sector/models/servo';
+import { SERVO_MODEL, SERVO_PRACTICE, SERVO_SIM, servoReferenceSequence } from '../sector/models/servo';
 import { ARM_MODEL, ARM_SIM, armTcp, measureArmCycle } from '../sector/models/arm';
 import { COBOT_MODEL, COBOT_MODEL_KIN, COBOT_SIM, cobotSpeedShare, measureContactPeak } from '../sector/models/cobot';
-import { AMR_SIM, fieldRanges } from '../sector/models/amr';
-import { SCANNER_PRACTICE, SCANNER_SIM, measureStopMargin, minimumDistanceMm } from '../sector/models/scanner';
-import { CELL_PROJECT, PLC_SIM } from '../sector/models/plc';
+import { AMR_MODEL, AMR_SIM, fieldRanges } from '../sector/models/amr';
+import { SCANNER_MODEL, SCANNER_PRACTICE, SCANNER_SIM, measureStopMargin, minimumDistanceMm } from '../sector/models/scanner';
+import { CELL_PROJECT, PLC_MODEL, PLC_SIM } from '../sector/models/plc';
+
+/**
+ * These models and simulations now serve the Industry Map 3D factory only; Product Teardowns uses
+ * the robot library. The table keeps the checks on what the factory still runs.
+ */
+const PRODUCT_MODELS: Record<string, { model: SceneModel; simulation: ProductSimulation<unknown>; tourActions: [string, (boolean | number | string)?][] }> = {
+    'product-servo-motor': { model: SERVO_MODEL, simulation: SERVO_SIM as ProductSimulation<unknown>, tourActions: [['power', true], ['brake', true], ['enable', true], ['speed', 600], ['start']] },
+    'product-robot-arm': { model: ARM_MODEL, simulation: ARM_SIM as ProductSimulation<unknown>, tourActions: [['power', true], ['mode', 'auto'], ['motors', true], ['cycle-start']] },
+    'product-cobot': { model: COBOT_MODEL, simulation: COBOT_SIM as ProductSimulation<unknown>, tourActions: [['power', true], ['motors', true], ['run']] },
+    'product-amr': { model: AMR_MODEL, simulation: AMR_SIM as ProductSimulation<unknown>, tourActions: [['power', true], ['resume'], ['mission', true]] },
+    'product-safety-scanner': { model: SCANNER_MODEL, simulation: SCANNER_SIM as ProductSimulation<unknown>, tourActions: [['power', true], ['reset'], ['machine-run', true], ['object', true], ['walk']] },
+    'product-plc-cell': { model: PLC_MODEL, simulation: PLC_SIM as ProductSimulation<unknown>, tourActions: [['power', true], ['cpu-mode', 'run'], ['start']] },
+};
 import { GENERIC_SIX_AXIS } from '../../system-simulation/engine/robot';
 import { forwardKinematics } from '../../system-simulation/engine/kinematics';
 

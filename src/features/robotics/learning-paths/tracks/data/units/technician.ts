@@ -95,7 +95,7 @@ export const TECHNICIAN_UNITS: UnitDef[] = [
             t('Component identification', 'Every machine is built from recognisable components such as motors, controllers, pendants and sensors.', ['Identify the main components of an industrial robot system'], { content: 'topic-robot-anatomy-classification', components: ['servo-motor', 'robot-controller', 'teach-pendant', 'plc'] }),
         ],
         activities: [
-            explore('product-teardown-exploration', 'product-teardowns', 'Explore the industrial robot arm', ['Open Product Teardowns and choose the robot arm.', 'Step through its assemblies.', 'Name each main assembly and what it does.'], 'You can name the main assemblies of an industrial robot.'),
+            explore('product-teardown-exploration', 'product-teardowns', 'Explore the industrial robot arm', ['Open Product Teardowns and open the 6-axis articulated arm.', 'Step through its assemblies.', 'Name each main assembly and what it does.'], 'You can name the main assemblies of an industrial robot.'),
             lab('exp-fund-robot-system-identification', 'component-identification'),
         ],
         questions: [
@@ -120,7 +120,7 @@ export const TECHNICIAN_UNITS: UnitDef[] = [
             t('Sensors and feedback devices', 'Encoders report shaft position to the drive, and sensors report the state of the machine to the controller.', ['Explain what the drive does with the encoder signal'], { content: 'topic-gearboxes-and-encoders', components: ['absolute-encoder', 'proximity-sensor', 'photoelectric-sensor'], experiments: ['exp-servo-direction-fault'] }),
         ],
         activities: [
-            explore('product-teardown-exploration', 'product-teardowns', 'Take the servo motor apart', ['Open Product Teardowns and choose the servo motor.', 'Step through its parts in order.', 'Find the feedback device and the brake.'], 'You can find the feedback device and the brake inside a servo motor.'),
+            explore('product-teardown-exploration', 'product-teardowns', 'Take the servo motor apart', ['Open Product Teardowns and open the 6-axis articulated arm.', 'In Explore, select the J2 servo motor and explode it.', 'Find the feedback device and the brake.'], 'You can find the feedback device and the brake inside a servo motor.'),
             lab('exp-servo-internal-identification', 'component-identification'),
             lab('exp-servo-direction-fault', 'fault-diagnosis'),
         ],
@@ -243,7 +243,7 @@ export const TECHNICIAN_UNITS: UnitDef[] = [
             t('Checks after replacement', 'After a replacement the direction, the calibration and the function are checked at low speed before production restarts.', ['List the checks made before a replaced axis returns to production'], { experiments: ['exp-servo-direction-fault', 'exp-robot-tcp-frame-calibration'] }),
         ],
         activities: [
-            explore('product-teardown-exploration', 'product-teardowns', 'Follow the servo motor teardown order', ['Open Product Teardowns and choose the servo motor.', 'Step through the parts in the order shown.', 'Note which parts must come off before the next can be reached.'], 'You can explain why the parts of a servo motor are removed in a set order.'),
+            explore('product-teardown-exploration', 'product-teardowns', 'Follow the servo motor removal order', ['Open Product Teardowns, open the 6-axis articulated arm and switch to Repair.', 'Choose the J2 motor fault and remove the parts in a workable order.', 'Note which parts must come off before the motor can be reached.'], 'You can explain why parts are removed in a set order before a servo motor can be replaced.'),
             lab('exp-fund-servo-disassembly-sequence', 'component-identification'),
             lab('exp-servo-direction-fault', 'fault-diagnosis'),
         ],

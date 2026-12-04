@@ -6,6 +6,7 @@ import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-
 import * as THREE from 'three';
 import { motionValues, partOffset, type MaterialSpec, type Overlay, type SceneModel, type ScenePart, type Shape, type Vec3 } from './scene';
 import type { CameraState } from './types';
+import { geometryFor } from './geometry';
 
 /**
  * Teardown module: the 3D renderer. It draws exactly what the scene model and the simulation
@@ -82,6 +83,21 @@ export interface Model3DProps {
     background?: string;
     /** Colours of the studio grid lines. */
     gridColours?: [string, string];
+    /**
+     * Parts of these nodes can be dragged in 3D (assembly practice). The viewer reports how far the
+     * pointer has moved the grab point, in world units, on a plane facing the camera.
+     */
+    drag?: ModelDrag | null;
+    /** Fit the view distance to the width as well as the height (wide scenes in narrow viewports). */
+    fitWidth?: boolean;
+    /** Show the selected part's name over it. Default true. */
+    selectedName?: boolean;
+}
+
+export interface ModelDrag {
+    nodeIds: Set<string>;
+    /** view: the camera's viewing direction, so a drop can be judged as the learner sees it. */
+    onDrag: (nodeId: string, phase: 'start' | 'move' | 'end', delta: Vec3, view: Vec3) => void;
 }
 
 /* ---------------- Theme colours (follow light and dark mode) ---------------- */
@@ -109,67 +125,6 @@ const SERVER_PALETTE: Record<string, string> = {};
 /* ---------------- Geometry ---------------- */
 
 const Y = new THREE.Vector3(0, 1, 0);
-
-function buildGeometry(shape: Shape): THREE.BufferGeometry {
-    switch (shape.kind) {
-        case 'box':
-            return new THREE.BoxGeometry(...shape.size);
-        case 'cylinder':
-            return new THREE.CylinderGeometry(shape.radiusTop ?? shape.radius, shape.radius, shape.length, shape.segments ?? 40);
-        case 'tube': {
-            const h = shape.length / 2;
-            const pts = [new THREE.Vector2(shape.inner, -h), new THREE.Vector2(shape.outer, -h), new THREE.Vector2(shape.outer, h), new THREE.Vector2(shape.inner, h), new THREE.Vector2(shape.inner, -h)];
-            return new THREE.LatheGeometry(pts, shape.segments ?? 48);
-        }
-        case 'torus':
-            return new THREE.TorusGeometry(shape.radius, shape.tube, 16, 48);
-        case 'sphere':
-            return new THREE.SphereGeometry(shape.radius, 24, 16);
-        case 'rod': {
-            const len = new THREE.Vector3(...shape.to).sub(new THREE.Vector3(...shape.from)).length();
-            return new THREE.CylinderGeometry(shape.radius, shape.radius, Math.max(len, 1e-4), 24);
-        }
-        case 'lathe': {
-            const g = new THREE.LatheGeometry(
-                shape.profile.map(([r, y]) => new THREE.Vector2(Math.max(r, 0), y)),
-                shape.segments ?? 64,
-            );
-            g.computeVertexNormals();
-            return g;
-        }
-        case 'extrude': {
-            // The outline is drawn in X-Z; the 2D shape uses (x, -z) so that, after turning the
-            // extrusion from +Z onto +Y, the outline lands back on (x, z).
-            const toShape = (pts: [number, number][]) => new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
-            const s = toShape(shape.outline);
-            for (const h of shape.holes ?? []) s.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z))));
-            const bevel = Math.min(shape.bevel ?? 0, shape.depth / 2.5);
-            const g = new THREE.ExtrudeGeometry(s, {
-                depth: Math.max(shape.depth - 2 * bevel, 1e-4),
-                bevelEnabled: bevel > 0,
-                bevelThickness: bevel,
-                bevelSize: bevel,
-                bevelSegments: 2,
-                curveSegments: shape.curveSegments ?? 12,
-            });
-            g.rotateX(-Math.PI / 2);
-            g.translate(0, -(shape.depth - 2 * bevel) / 2, 0);
-            g.computeVertexNormals();
-            return g;
-        }
-    }
-}
-
-/** One geometry per shape record, shared by every mesh that draws it. Scene shapes are static. */
-const GEOMETRY = new WeakMap<Shape, THREE.BufferGeometry>();
-function geometryFor(shape: Shape): THREE.BufferGeometry {
-    let g = GEOMETRY.get(shape);
-    if (!g) {
-        g = buildGeometry(shape);
-        GEOMETRY.set(shape, g);
-    }
-    return g;
-}
 
 /** Placement of a rod between its two points. */
 function rodTransform(shape: Extract<Shape, { kind: 'rod' }>): { position: [number, number, number]; quaternion: THREE.Quaternion } {
@@ -247,6 +202,8 @@ interface PartContext {
     clipPlanes: THREE.Plane[];
     colours: Record<string, string>;
     registry: Map<string, THREE.Object3D>;
+    dragNodes: Set<string> | null;
+    startDrag: (nodeId: string, point: THREE.Vector3) => void;
 }
 
 const deg = (v: number) => (v * Math.PI) / 180;
@@ -279,6 +236,7 @@ function PartMesh({ part, ctx, channels }: { part: ScenePart; ctx: PartContext; 
     const opacity = spec.opacity ?? 1;
     const rod = shape.kind === 'rod' ? rodTransform(shape) : null;
     const clipping = ctx.clipPlanes.length > 0;
+    const draggable = !!(ctx.dragNodes && part.nodeId && ctx.dragNodes.has(part.nodeId));
     const onClick = (e: ThreeEvent<MouseEvent>) => {
         // A hit on geometry the section has cut away passes on to whatever is behind it.
         if (clipping && clippedAway(ctx.clipPlanes, e.point)) return;
@@ -298,10 +256,19 @@ function PartMesh({ part, ctx, channels }: { part: ScenePart; ctx: PartContext; 
                 position={rod?.position}
                 quaternion={rod?.quaternion}
                 onClick={onClick}
+                onPointerDown={
+                    draggable
+                        ? (e) => {
+                              if (e.button !== 0) return;
+                              e.stopPropagation();
+                              ctx.startDrag(part.nodeId!, e.point.clone());
+                          }
+                        : undefined
+                }
                 onPointerOver={(e) => {
                     if (clipping && clippedAway(ctx.clipPlanes, e.point)) return;
                     e.stopPropagation();
-                    document.body.style.cursor = ctx.onPick ? 'crosshair' : 'pointer';
+                    document.body.style.cursor = draggable ? 'grab' : ctx.onPick ? 'crosshair' : 'pointer';
                     ctx.onHover?.(part.id);
                 }}
                 onPointerOut={() => {
@@ -490,10 +457,11 @@ function StudioReflections({ warm }: { warm: boolean }) {
 
 /* ---------------- Camera ---------------- */
 
-function CameraRig({ camera, resetCount, focusCount, selectedPartId, registry, viewTarget, viewDistance }: { camera: CameraState; resetCount: number; focusCount: number; selectedPartId: string | null; registry: Map<string, THREE.Object3D>; viewTarget: Vec3; viewDistance: number }) {
+function CameraRig({ camera, resetCount, focusCount, selectedPartId, registry, viewTarget, viewDistance, fitWidth }: { camera: CameraState; resetCount: number; focusCount: number; selectedPartId: string | null; registry: Map<string, THREE.Object3D>; viewTarget: Vec3; viewDistance: number; fitWidth?: boolean }) {
     const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
     const cam = useThree((st) => st.camera);
     const invalidate = useThree((st) => st.invalidate);
+    const aspect = useThree((st) => st.size.width / Math.max(1, st.size.height));
     const target = useRef(new THREE.Vector3(...viewTarget));
     const fit = useRef<number | null>(null);
     const [tx, ty, tz] = viewTarget;
@@ -520,7 +488,8 @@ function CameraRig({ camera, resetCount, focusCount, selectedPartId, registry, v
     useEffect(() => {
         const az = deg(camera.azimuthDeg);
         const el = deg(camera.elevationDeg);
-        const base = fit.current ?? viewDistance;
+        // A narrow viewport sees less across than up and down: step back so the width fits too.
+        const base = fit.current ?? viewDistance * (fitWidth ? Math.max(1, 1.45 / aspect) : 1);
         const d = base * (camera.distance / 3);
         const t = target.current;
         cam.position.set(t.x + d * Math.cos(el) * Math.sin(az), t.y + d * Math.sin(el), t.z + d * Math.cos(el) * Math.cos(az));
@@ -530,8 +499,59 @@ function CameraRig({ camera, resetCount, focusCount, selectedPartId, registry, v
             controls.current.update();
         }
         invalidate();
-    }, [camera, resetCount, focusCount, cam, invalidate, viewDistance, tx, ty, tz]);
+    }, [camera, resetCount, focusCount, cam, invalidate, viewDistance, tx, ty, tz, fitWidth, aspect]);
     return <OrbitControls ref={controls} makeDefault enableDamping={false} maxDistance={viewDistance * 4} />;
+}
+
+/* ---------------- Dragging parts ---------------- */
+
+/**
+ * Moves a grabbed part with the pointer on a plane through the grab point that faces the camera.
+ * Orbiting is paused while a part is held. Window listeners follow the pointer outside the canvas.
+ */
+function DragController({ startRef, dragRef }: { startRef: RefObject<(nodeId: string, point: THREE.Vector3) => void>; dragRef: RefObject<ModelDrag | null | undefined> }) {
+    const camera = useThree((s) => s.camera);
+    const gl = useThree((s) => s.gl);
+    const controls = useThree((s) => s.controls) as unknown as { enabled: boolean } | null;
+    const invalidate = useThree((s) => s.invalidate);
+    useEffect(() => {
+        startRef.current = (nodeId, point) => {
+            const drag = dragRef.current;
+            if (!drag) return;
+            const normal = camera.getWorldDirection(new THREE.Vector3()).negate();
+            const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, point);
+            const ray = new THREE.Raycaster();
+            const hit = new THREE.Vector3();
+            let last: Vec3 = [0, 0, 0];
+            if (controls) controls.enabled = false;
+            document.body.style.cursor = 'grabbing';
+            const view = (): Vec3 => {
+                const d = camera.getWorldDirection(new THREE.Vector3());
+                return [d.x, d.y, d.z];
+            };
+            drag.onDrag(nodeId, 'start', last, view());
+            const move = (ev: PointerEvent) => {
+                const r = gl.domElement.getBoundingClientRect();
+                ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), camera);
+                if (!ray.ray.intersectPlane(plane, hit)) return;
+                last = [hit.x - point.x, hit.y - point.y, hit.z - point.z];
+                dragRef.current?.onDrag(nodeId, 'move', last, view());
+                invalidate();
+            };
+            const up = () => {
+                window.removeEventListener('pointermove', move);
+                window.removeEventListener('pointerup', up);
+                window.removeEventListener('pointercancel', up);
+                if (controls) controls.enabled = true;
+                document.body.style.cursor = '';
+                dragRef.current?.onDrag(nodeId, 'end', last, view());
+            };
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', up);
+            window.addEventListener('pointercancel', up);
+        };
+    }, [camera, gl, controls, invalidate, startRef, dragRef]);
+    return null;
 }
 
 /* ---------------- Viewer ---------------- */
@@ -553,6 +573,13 @@ export function Model3D(props: Model3DProps) {
         pickRef.current = onPickPoint;
         boundsRef.current = onBounds;
     }, [onSelectPart, onHoverPart, onPickPoint, onBounds]);
+    const dragRef = useRef(props.drag);
+    useEffect(() => {
+        dragRef.current = props.drag;
+    }, [props.drag]);
+    const dragStart = useRef<(nodeId: string, point: THREE.Vector3) => void>(() => {});
+    const dragKey = props.drag ? [...props.drag.nodeIds].sort().join('|') : '';
+    const dragNodes = useMemo(() => (dragKey ? new Set(dragKey.split('|')) : null), [dragKey]);
     const [hovered, setHovered] = useState<string | null>(null);
     const [floorY, setFloorY] = useState<number | null>(null);
     const hoverOn = !!onHoverPart;
@@ -593,8 +620,10 @@ export function Model3D(props: Model3DProps) {
             clipPlanes,
             colours,
             registry,
+            dragNodes,
+            startDrag: (nodeId: string, point: THREE.Vector3) => dragStart.current(nodeId, point),
         }),
-        [model, explodeFactor, hiddenSet, hiddenKey, hiddenParts, highlightedNodeIds, props.highlightedPartIds, selectedPartId, hoverOn, hovered, picking, clipPlanes, colours, registry],
+        [model, explodeFactor, hiddenSet, hiddenKey, hiddenParts, highlightedNodeIds, props.highlightedPartIds, selectedPartId, hoverOn, hovered, picking, clipPlanes, colours, registry, dragNodes],
     );
     const reportBounds = useMemo(
         () => (b: ModelBounds) => {
@@ -651,8 +680,9 @@ export function Model3D(props: Model3DProps) {
                     </>
                 )}
                 {(onBounds || stage === 'studio') && <BoundsReporter model={model} registry={registry} onBounds={reportBounds} />}
-                <LabelProjector shown={shown} selectedPartId={selectedPartId} registry={registry} spans={spans} selectedSpan={selectedSpan} />
-                <CameraRig camera={props.camera} resetCount={props.cameraResetCount} focusCount={props.focusCount} selectedPartId={selectedPartId} registry={registry} viewTarget={props.viewTarget ?? model.target} viewDistance={distance} />
+                {dragNodes && <DragController startRef={dragStart} dragRef={dragRef} />}
+                <LabelProjector shown={shown} selectedPartId={props.selectedName === false ? null : selectedPartId} registry={registry} spans={spans} selectedSpan={selectedSpan} />
+                <CameraRig camera={props.camera} resetCount={props.cameraResetCount} focusCount={props.focusCount} selectedPartId={selectedPartId} registry={registry} viewTarget={props.viewTarget ?? model.target} viewDistance={distance} fitWidth={props.fitWidth} />
             </Canvas>
             <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
                 {labelled.map((p) => (

@@ -114,6 +114,7 @@ export function ControlPanel({ controls, act }: { controls: ControlView[]; act: 
 export function FaultPanel({ sim, state, setState, selectedPartId, partName }: { sim: ProductSimulation<unknown>; state: unknown; setState: (s: unknown) => void; selectedPartId: string | null; partName: (id: string) => string }) {
     const [hidden, setHidden] = useState<{ id: string; revealed: boolean } | null>(null);
     const [check, setCheck] = useState<string | null>(null);
+    const [repairedFault, setRepairedFault] = useState<string | null>(null);
     const [next, setNext] = useState(0);
     const active = sim.activeFault(state);
     const fault: FaultScenario | undefined = sim.faults.find((f) => f.id === active);
@@ -121,11 +122,13 @@ export function FaultPanel({ sim, state, setState, selectedPartId, partName }: {
         setState(sim.injectFault(state, id));
         setHidden({ id, revealed: !secret });
         setCheck(null);
+        setRepairedFault(null);
     };
     const repair = () => {
         setState(sim.injectFault(state, null));
+        setRepairedFault(fault?.id ?? null);
         setHidden(null);
-        setCheck(null);
+        setCheck('The injected fault was cleared. Retest the running practice model before closing this repair.');
     };
     const verdict = () => {
         if (!fault) return;
@@ -136,6 +139,23 @@ export function FaultPanel({ sim, state, setState, selectedPartId, partName }: {
     if (!sim.faults.length) return <p className="text-[14px] text-muted">No fault scenarios are modelled for this product.</p>;
     return (
         <div className="space-y-3">
+            {!active && repairedFault && (
+                <div className="card bg-sunk p-3 space-y-2">
+                    <p className="text-[14px]">Fault cleared: {sim.faults.find((f) => f.id === repairedFault)?.name}</p>
+                    <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        onClick={() => {
+                            const retested = sim.step(state, SIM_TICK_MS);
+                            setState(retested);
+                            setCheck(sim.activeFault(retested) ? 'Retest did not pass; a fault remains active.' : 'Retest passed: no injected fault is active in the practice model.');
+                            setRepairedFault(null);
+                        }}
+                    >
+                        Retest after repair
+                    </button>
+                </div>
+            )}
             {!active ? (
                 <>
                     <p className="text-[14px]">Introduce a fault, run the product and observe what changes. Then find the part that causes it.</p>

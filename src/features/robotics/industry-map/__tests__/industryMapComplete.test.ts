@@ -18,13 +18,15 @@ import { SCENE_GRAPH_SEQUENCE_TEXT, SCENE_NODES } from '../data/sceneGraph';
 import { STAGE_LINKS } from '../data/stageLinks';
 import { canExplode, explodedCentre, layoutBlocks, projectBlocks } from '../engine/blockModel';
 import { AREA_RECTS, OBJECT_MARKERS, ROUTE, WAYPOINTS, ZONE_RECTS, inside, zoneLinkLine } from '../engine/factoryPlan';
-import { glossaryHref, partHref, productHref } from '../engine/hrefs';
+import { glossaryHref, partHref } from '../engine/hrefs';
+import { activeComponents, configWithDefaults, getModel, teardownHref } from '../../robot-library/catalogue';
 import { createMapNav, getBreadcrumbs, mapNavReducer, visitKey, type CrumbNames, type MapNavState } from '../engine/navigation';
 import { createObjectView, hiddenPartIds, objectViewReducer } from '../engine/objectView';
 import { addExplored, parseExplored, summariseProgress } from '../engine/progress';
 import { filterFamilies, getCategoryOfFamily, getClassificationTree, getSubtypeDetail } from '../queries/classification';
 import { getLifecycleStageDetail, getRobotCellLifecycle, getRobotLifecycle, searchIndustryKnowledge } from '../queries/explorer';
 import {
+    FACTORY_TEARDOWN_TARGETS,
     getFactoryObject,
     getFactoryObjects,
     getInteractionAvailability,
@@ -201,7 +203,13 @@ describe('Industry Map: completion of Task 2', () => {
         const servo = getSceneNodeDetail('sg-servo-motor')!;
         assert.equal(servo.parent!.id, 'sg-joint-2');
         assert.equal(servo.components[0].component.id, 'servo-motor');
-        assert.equal(servo.product!.href, productHref('product-servo-motor'));
+        assert.equal(servo.product!.href, teardownHref({ robotId: 'art-6axis-medium', componentId: 'j2-motor', mode: 'explore' }));
+        for (const [pid, t] of Object.entries(FACTORY_TEARDOWN_TARGETS)) {
+            assert.ok(productIds.has(pid));
+            const m = getModel(t.robotId);
+            assert.ok(m, t.robotId);
+            if (t.componentId) assert.ok(activeComponents(m, configWithDefaults(m, null)).some((c) => c.id === t.componentId), t.componentId);
+        }
         assert.ok(servo.parts.length > 1, 'a leaf component shows its Parts Explorer internal parts');
         assert.ok(servo.parts.every((p) => p.origin === 'Parts Explorer internal parts'));
         const arm = getSceneNodeDetail('sg-robot-arm')!;
@@ -469,6 +477,6 @@ describe('Industry Map: completion of Task 2', () => {
         const read = (...p: string[]) => readFileSync(join(ROOT, 'src', 'features', 'robotics', ...p), 'utf8');
         assert.match(read('parts-explorer', 'catalogue', 'ui', 'PartsExplorer.tsx'), /useQueryParam\('part'\)/);
         assert.match(read('glossary', 'ui', 'Glossary.tsx'), /useQueryParam\('term'\)/);
-        assert.match(read('product-teardowns', 'explorer', 'ui', 'ProductTeardowns.tsx'), /useQueryParam\('product'\)/);
+        assert.match(read('robot-library', 'ui', 'RobotLibrary.tsx'), /q\.get\('robot'\)/);
     });
 });

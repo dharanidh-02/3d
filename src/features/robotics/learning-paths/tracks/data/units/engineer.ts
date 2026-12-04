@@ -96,7 +96,7 @@ export const ENGINEER_UNITS: UnitDef[] = [
             t('End effectors', 'The end effector is the tool on the robot flange, such as a finger gripper, a vacuum gripper or a process tool.', ['Match an end effector to a part and task'], { content: 'topic-sensors-end-effectors', components: ['parallel-gripper', 'vacuum-gripper', 'automatic-tool-changer'], machines: ['M11', 'M12'], experiments: ['exp-gripper-vacuum-design'] }),
         ],
         activities: [
-            explore('product-teardown-exploration', 'product-teardowns', 'Take the servo motor apart', ['Open Product Teardowns and choose the servo motor.', 'Step through its parts in order.', 'For each part, read what it does.'], 'You can name the main parts of a servo motor and the job of each.'),
+            explore('product-teardown-exploration', 'product-teardowns', 'Take the servo motor apart', ['Open Product Teardowns and open the 6-axis articulated arm.', 'In Explore, select the J2 servo motor and explode it to see the motor, brake and encoder.', 'For each part, read what it does.'], 'You can name the main parts of a servo motor and the job of each.'),
             lab('exp-servo-internal-identification', 'component-identification'),
             lab('exp-manip-reducer-torque', 'engineering-calculation'),
         ],
@@ -252,7 +252,7 @@ export const ENGINEER_UNITS: UnitDef[] = [
         ],
         activities: [
             explore('knowledge-exploration', 'industry-map', 'Follow a robot cell from design to acceptance', ['Open Industry Map and go to the robot cell lifecycle.', 'Read each stage in order.', 'Find where factory acceptance and site acceptance happen.'], 'You can put the robot cell lifecycle stages in order and say what is proved at each acceptance test.'),
-            explore('product-teardown-exploration', 'product-teardowns', 'Explore the industrial robot arm', ['Open Product Teardowns and choose the robot arm.', 'Step through its assemblies.', 'Find the joint drivetrain parts covered in the earlier units.'], 'You can find the drivetrain, feedback and tooling parts on a complete robot.'),
+            explore('product-teardown-exploration', 'product-teardowns', 'Explore the industrial robot arm', ['Open Product Teardowns and open the 6-axis articulated arm.', 'Step through its assemblies.', 'Find the joint drivetrain parts covered in the earlier units.'], 'You can find the drivetrain, feedback and tooling parts on a complete robot.'),
             lab('exp-safety-estop-interlock-validation', 'safety-exercise'),
             lab('exp-plc-io-checkout', 'machine-operation-exercise'),
         ],

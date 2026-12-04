@@ -1,39 +1,49 @@
 /**
- * Where a Parts Explorer component sits inside a Product Teardowns product.
+ * Where a Parts Explorer component sits inside a Product Teardowns robot.
  *
- * The product hierarchy says which node a component is; the product's CAD model says whether any
- * part of that node is drawn. A product whose model draws the component is preferred, so Locate in
- * Product can select and frame real geometry; otherwise the node is still opened in the tree.
+ * Product Teardowns and Parts Explorer share one part record: each robot component names the Parts
+ * Explorer part it is (its partRef). Locate in robot opens the robot workspace in Explore with that
+ * component selected and framed. A robot whose 3D assembly draws the component is preferred, and
+ * the robot and component the learner came from are preferred over any other.
  */
 
-import { findNodeByEntity } from '../../product-teardowns/explorer/hierarchy';
-import { getProductById } from '../../product-teardowns/explorer/queries';
-import { teardownReturnHref } from '../../product-teardowns/sector/hrefs';
-import { PRODUCT_MODELS } from '../../product-teardowns/sector/models';
+import { robotsUsingPart, sceneFor, teardownHref } from '../../robot-library/catalogue';
 
 export interface ProductLocation {
+    /** Robot model id. */
     productId: string;
     productName: string;
+    /** Component id inside the robot. */
     nodeId: string;
-    /** Number of drawn CAD parts for the node in that product (0: shown in the tree only). */
+    componentName: string;
+    /** Number of drawn parts of the component in the robot's default assembly (0: tree only). */
     drawnParts: number;
     href: string;
 }
 
-export function locateInProduct(componentId: string, productIds: string[]): ProductLocation | null {
-    const found: ProductLocation[] = [];
-    for (const productId of productIds) {
-        const node = findNodeByEntity(productId, componentId);
-        const product = getProductById(productId);
-        if (!node || !product) continue;
-        const model = PRODUCT_MODELS[productId]?.model;
-        const drawnParts = model ? model.parts.filter((p) => p.shape && p.nodeId === node.nodeId).length : 0;
-        found.push({ productId, productName: product.name, nodeId: node.nodeId, drawnParts, href: teardownReturnHref(productId, node.nodeId) });
-    }
-    return found.find((f) => f.drawnParts > 0) ?? found[0] ?? null;
+/** Every robot component that is this part, drawn ones first. */
+export function robotLocations(partId: string): ProductLocation[] {
+    return robotsUsingPart(partId)
+        .map(({ model, component }) => {
+            const scene = sceneFor(model, model.defaultConfig);
+            const drawnParts = scene.parts.filter((p) => p.shape && p.nodeId === component.id).length;
+            return { productId: model.id, productName: model.name, nodeId: component.id, componentName: component.name, drawnParts, href: teardownHref({ robotId: model.id, mode: 'explore', componentId: component.id }) };
+        })
+        .sort((a, b) => Number(b.drawnParts > 0) - Number(a.drawnParts > 0));
 }
 
-/** Every product the component appears in, for "Found in" lists. */
-export function productNames(productIds: string[]): string[] {
-    return productIds.map((id) => getProductById(id)?.name).filter((n): n is string => !!n);
+export function locateInRobot(partId: string, prefer?: { robotId?: string | null; componentId?: string | null }): ProductLocation | null {
+    const all = robotLocations(partId);
+    if (prefer?.robotId) {
+        const exact = all.find((l) => l.productId === prefer.robotId && (!prefer.componentId || l.nodeId === prefer.componentId));
+        if (exact) return exact;
+        const sameRobot = all.find((l) => l.productId === prefer.robotId);
+        if (sameRobot) return sameRobot;
+    }
+    return all[0] ?? null;
+}
+
+/** Names of the robot models that use the part, for "Found in" lists. */
+export function robotNames(partId: string): string[] {
+    return [...new Set(robotLocations(partId).map((l) => l.productName))];
 }

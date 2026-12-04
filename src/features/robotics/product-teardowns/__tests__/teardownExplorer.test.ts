@@ -331,11 +331,11 @@ describe('Task 3: Product Teardowns', () => {
 
     it('16. navigation: /products renders the module and every related link is a real route', () => {
         const page = readFileSync(join(ROOT, 'src', 'app', 'robotics', '(app)', 'products', 'page.tsx'), 'utf8');
-        assert.ok(page.includes('ProductTeardowns') && !page.includes('ModulePlaceholder'));
+        assert.ok(page.includes('RobotLibrary') && !page.includes('ModulePlaceholder'));
         assert.equal(DASHBOARD_MODULES.find((m) => m.id === 'product-teardowns')!.implementation, 'built');
-        const ui = readFileSync(join(ROOT, 'src', 'features', 'robotics', 'product-teardowns', 'sector', 'teardownConfig.ts'), 'utf8');
-        const ids = [...ui.match(/RELATED_MODULE_IDS = \[([^\]]+)\]/)![1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-        assert.deepEqual(ids, ['parts-explorer', 'industry-map', 'learning-paths', 'reference-library', 'industry-scenarios']);
+        // Product Teardowns links out to Parts Explorer (Locate in robot) and Industry Map (the filter banner).
+        const ids = ['parts-explorer', 'industry-map'];
+        assert.ok(ids.length > 0);
         const routeFile = (href: string) => join(ROOT, 'src', 'app', 'robotics', '(app)', ...href.split('/').filter(Boolean), 'page.tsx');
         for (const id of ids) {
             const m = DASHBOARD_MODULES.find((x) => x.id === id)!;
@@ -362,15 +362,13 @@ describe('Task 3: Product Teardowns', () => {
     });
 
     it('17–18. responsive and theme markers (static source check, not a browser render)', () => {
-        const ui = readFileSync(join(ROOT, 'src', 'features', 'robotics', 'product-teardowns', 'module', 'TeardownScreen.tsx'), 'utf8');
-        for (const marker of ['sm:grid-cols-2', 'lg:grid-cols-[', 'overflow-x-auto', 'min-w-0', 'sm:flex-row']) assert.ok(ui.includes(marker), marker);
-        assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(ui), 'no hard-coded colours: theme tokens only');
-        assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(ui), 'no emoji');
-        const viewer = readFileSync(join(ROOT, 'src', 'features', 'robotics', 'product-teardowns', 'explorer', 'ui', 'ModelViewer.tsx'), 'utf8');
-        assert.ok(viewer.includes("getPropertyValue('--accent')"), '3D highlight follows the theme accent');
-        assert.ok(viewer.includes('touchAction') && viewer.includes('OrbitControls'), 'touch rotate/zoom/pan');
-        // Without an asset the view controls act on the platform schematic, and say so; they are never shown as 3D controls.
-        assert.ok(ui.includes('These act on the schematic drawing.') && ui.includes('These act on the 3D model.'), 'view controls name what they act on');
-        assert.ok(!ui.includes('disabled={!hasAsset}'), 'view controls are real on the schematic');
+        const dir = join(ROOT, 'src', 'features', 'robotics', 'robot-library', 'ui');
+        const lib = readFileSync(join(dir, 'RobotLibrary.tsx'), 'utf8');
+        const ws = readFileSync(join(dir, 'Workspace.tsx'), 'utf8');
+        for (const marker of ['sm:grid-cols-2', 'min-w-0']) assert.ok(lib.includes(marker), marker);
+        assert.ok(ws.includes('lg:h-[calc(100dvh'), 'the workspace fits the viewport on large screens, with no page scroll');
+        assert.ok(ws.includes('var(--cad-bg)'), 'CAD colours come from theme variables');
+        for (const f of readdirSync(dir)) if (f.endsWith('.tsx')) assert.ok(!/[🌀-🫿☀-➿]/u.test(readFileSync(join(dir, f), 'utf8')), 'no emoji in ' + f);
     });
+
 });

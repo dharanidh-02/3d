@@ -8,14 +8,12 @@ import type { ComponentFamily } from '../../../knowledge/schemas/types';
 import { DASHBOARD_MODULES } from '../../../dashboard/registry';
 import { Block, Chips, EvidenceChip, EvidenceLegend, PracticeSimulationChip, Sources } from '../../../ui/evidence';
 import { useQueryParam } from '../../../ui/deepLink';
-import { getNode } from '../../../product-teardowns/explorer/hierarchy';
-import { getProductById } from '../../../product-teardowns/explorer/queries';
-import { teardownReturnHref } from '../../../product-teardowns/sector/hrefs';
+import { getModel, teardownHref } from '../../../robot-library/catalogue';
 import { DEFAULT_PARTS_EXPLORER_DATASET } from '../../relationships/engine';
 import { COMPONENT_TYPE_LABEL, type ComponentType } from '../classification';
 import { CONNECTION_TYPE_LABEL, findConnectionPath, type ConnectionType } from '../connections';
 import { getComponentDetail, type ComponentDetail, type FailureEvidence } from '../detail';
-import { locateInProduct, productNames } from '../locate';
+import { locateInRobot, robotLocations, robotNames } from '../locate';
 import { getPartModel } from '../partModels';
 import { filterCatalogue, getCatalogueCards, getCatalogueCounts, hasActiveFilters, type CatalogueFilters, type ComponentCard } from '../search';
 import { PartPreview, Thumbnailer } from './thumbnails';
@@ -158,12 +156,33 @@ const INFO_TABS: { id: InfoTab; label: string }[] = [
     { id: 'learning', label: 'Learning and sources' },
 ];
 
+/** The robot models in Product Teardowns that contain this part, with links that select it there. */
+function RobotUsage({ partId }: { partId: string }) {
+    const locs = robotLocations(partId);
+    if (!locs.length) return null;
+    return (
+        <Section title="In Product Teardowns robots">
+            <ul className="text-[14px] space-y-1">
+                {locs.map((l) => (
+                    <li key={`${l.productId}-${l.nodeId}`}>
+                        <Link href={l.href} className="text-accent underline">
+                            {l.productName}
+                        </Link>
+                        <span className="text-muted">: {l.componentName}</span>
+                    </li>
+                ))}
+            </ul>
+        </Section>
+    );
+}
+
 function OverviewTab({ d }: { d: ComponentDetail }) {
     return (
         <>
             <Section title="1. Overview">
                 <p className="text-[14px]">{d.overview}</p>
             </Section>
+            <RobotUsage partId={d.component.id} />
             <Section title="2. Engineering purpose">
                 <p className="text-[14px]">{d.engineeringPurpose.why}</p>
                 {d.engineeringPurpose.functions.length > 0 && (
@@ -191,11 +210,6 @@ function OverviewTab({ d }: { d: ComponentDetail }) {
                         ))}
                     </ul>
                     {d.internalParts[0].designVariabilityNote && <p className="text-[13px] card bg-warn-soft p-2 mt-2">{d.internalParts[0].designVariabilityNote}</p>}
-                    {d.teardownProducts.length > 0 && (
-                        <Link href="/products" className="text-accent underline text-[13px] inline-block mt-2">
-                            Open in Product Teardowns: {d.teardownProducts.map((p) => p.name).join(', ')}
-                        </Link>
-                    )}
                 </Section>
             )}
             {(d.inputs.length > 0 || d.outputs.length > 0) && (
@@ -476,6 +490,7 @@ function LearningTab({ d }: { d: ComponentDetail }) {
 function ComponentWorkspace({ id, onOpen, onClose, prevId, nextId }: { id: string; onOpen: (id: string) => void; onClose: () => void; prevId: string | null; nextId: string | null }) {
     const d = useMemo(() => getComponentDetail(id), [id]);
     const [tab, setTab] = useState<InfoTab>('overview');
+    const from = { robotId: useQueryParam('robot'), componentId: useQueryParam('component') };
     const entry = useMemo(() => (d ? getPartModel(d.component.id, d.component.name, d.component.familyId) : null), [d]);
     if (!d || !entry) {
         return (
@@ -487,9 +502,8 @@ function ComponentWorkspace({ id, onOpen, onClose, prevId, nextId }: { id: strin
             </div>
         );
     }
-    const productIds = [...new Set([d.threeD.teardownProductId, ...d.teardownProducts.map((p) => p.id)].filter((x): x is string => !!x))];
-    const location = locateInProduct(d.component.id, productIds);
-    const productHref = location ? `/products?product=${encodeURIComponent(location.productId)}` : null;
+    const location = locateInRobot(d.component.id, from);
+    const productHref = location ? teardownHref({ robotId: location.productId }) : null;
     const hasGeometry = entry.model.parts.some((p) => p.shape);
 
     return (
@@ -566,14 +580,14 @@ function ComponentWorkspace({ id, onOpen, onClose, prevId, nextId }: { id: strin
 /* ---------------- Catalogue ---------------- */
 
 function parentLine(card: ComponentCard): string {
-    const products = productNames(card.teardownProductIds);
-    if (products.length) return `Found in: ${products.join(', ')}`;
+    const robots = robotNames(card.id);
+    if (robots.length) return `Found in: ${robots.join(', ')}`;
     if (card.machineNames.length) return `Used in: ${card.machineNames.slice(0, 2).join(', ')}${card.machineNames.length > 2 ? ` and ${card.machineNames.length - 2} more` : ''}`;
     return 'Not recorded in a product or machine';
 }
 
 function CatalogueCard({ card, onOpen }: { card: ComponentCard; onOpen: () => void }) {
-    const location = card.teardownProductIds.length ? locateInProduct(card.id, card.teardownProductIds) : null;
+    const location = locateInRobot(card.id);
     return (
         <article className="card card-hover flex min-w-0 flex-col" aria-label={card.name}>
             <PartPreview id={card.id} name={card.name} family={card.familyId} onOpen={onOpen} />
@@ -596,8 +610,8 @@ function CatalogueCard({ card, onOpen }: { card: ComponentCard; onOpen: () => vo
                         View 3D
                     </button>
                     {location && (
-                        <Link href={location.href} className="btn btn-sm flex-1 text-center" title={`Open the ${location.productName} teardown with this component selected`}>
-                            Locate in Product
+                        <Link href={location.href} className="btn btn-sm flex-1 text-center" title={`Open the ${location.productName} with its ${location.componentName.toLowerCase()} selected`}>
+                            Locate in robot
                         </Link>
                     )}
                 </div>
@@ -614,11 +628,11 @@ export function PartsExplorer() {
     const linkedPart = useQueryParam('part');
     const [chosenId, setSelectedId] = useState<string | null | undefined>(undefined);
     const selectedId = chosenId !== undefined ? chosenId : linkedPart && getComponentDetail(linkedPart) ? linkedPart : null;
-    // Arriving from a Product Teardowns part (?product=…&node=…) shows the way back to it.
-    const fromProduct = useQueryParam('product');
-    const fromNode = useQueryParam('node');
-    const returnProduct = fromProduct ? getProductById(fromProduct) : undefined;
-    const returnNode = returnProduct && fromNode ? getNode(returnProduct.id, fromNode) : undefined;
+    // Arriving from a Product Teardowns robot component (?robot=…&component=…) shows the way back to it.
+    const fromRobot = useQueryParam('robot');
+    const fromComponent = useQueryParam('component');
+    const returnRobot = getModel(fromRobot);
+    const returnComponent = returnRobot && fromComponent ? returnRobot.components.find((c) => c.id === fromComponent) : undefined;
     const [shown, setShown] = useState(PAGE_SIZE);
     const [filtersOpen, setFiltersOpen] = useState(false);
     const counts = useMemo(() => getCatalogueCounts(), []);
@@ -642,10 +656,10 @@ export function PartsExplorer() {
     return (
         <div ref={fitRef} className="flex min-h-0 flex-col gap-3" style={height ? { height } : undefined}>
             <Thumbnailer />
-            {returnProduct && returnNode && (
+            {returnRobot && (
                 <p className="card bg-accent-soft px-3 py-2 text-[14px] shrink-0">
-                    <Link href={teardownReturnHref(returnProduct.id, returnNode.nodeId)} className="text-accent underline font-semibold">
-                        Back to the {returnProduct.name} teardown: {returnNode.name}
+                    <Link href={teardownHref({ robotId: returnRobot.id, mode: 'explore', componentId: returnComponent?.id })} className="text-accent underline font-semibold">
+                        Back to the {returnRobot.name}{returnComponent ? `: ${returnComponent.name}` : ''}
                     </Link>
                 </p>
             )}

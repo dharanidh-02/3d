@@ -399,14 +399,14 @@ export function PartViewer({
             <Link
               href={location.href}
               className="btn btn-sm btn-primary text-[11.5px]"
-              title={`Open the ${location.productName} teardown with this component selected`}
+              title={`Open the ${location.productName} with its ${location.componentName.toLowerCase()} selected`}
             >
-              Locate in Product
+              Locate in robot
             </Link>
           )}
           {productHref && (
             <Link href={productHref} className="btn btn-sm text-[11.5px]">
-              Open Product Teardown
+              Open robot workspace
             </Link>
           )}
         </div>

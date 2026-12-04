@@ -10,12 +10,12 @@ import { DEFAULT_KNOWLEDGE_DATASET } from '../../knowledge/relationships/graph';
 import { DASHBOARD_MODULES } from '../../dashboard/registry';
 import { getGlossaryTermById } from '../../glossary/queries';
 import { getComponentDetail } from '../../parts-explorer/catalogue/detail';
-import { TEARDOWN_PRODUCTS } from '../../product-teardowns/explorer/products';
+import { getModel, teardownHref } from '../../robot-library/catalogue';
 import type { DigitalFactoryZone, FactoryEquipmentItem, InteractionCode, SceneNode } from '../schemas/explorer';
 import { DIGITAL_FACTORY_ZONES } from '../data/digitalFactory';
 import { DEFAULT_NO_ROUTE_REASON, INTERACTION_LEGEND, INTERACTION_ROUTES, NO_ROUTE_REASON } from '../data/interactions';
 import { SCENE_NODES } from '../data/sceneGraph';
-import { glossaryHref, partHref, productHref } from '../engine/hrefs';
+import { glossaryHref, partHref } from '../engine/hrefs';
 
 /* ---------------- Objects ---------------- */
 
@@ -43,9 +43,24 @@ export function partLink(partId: string): CrossLink | null {
     return d ? { kind: 'part', id: partId, label: d.component.name, href: partHref(partId), summary: d.component.primaryFunction } : null;
 }
 
+/**
+ * Factory objects name the teardown subject they correspond to. Each one opens the matching
+ * Product Teardowns robot model; parts that live inside a robot open that robot with the part
+ * selected. The PLC cell has no robot model, so it has no Product Teardowns link.
+ */
+export const FACTORY_TEARDOWN_TARGETS: Record<string, { robotId: string; componentId?: string; label?: string }> = {
+    'product-robot-arm': { robotId: 'art-6axis-medium' },
+    'product-cobot': { robotId: 'cobot-6axis-pfl' },
+    'product-amr': { robotId: 'amr-lift' },
+    'product-servo-motor': { robotId: 'art-6axis-medium', componentId: 'j2-motor', label: 'Joint servo motor in the 6-axis articulated arm' },
+    'product-safety-scanner': { robotId: 'amr-lift', componentId: 'scanner-front', label: 'Safety laser scanner on the AMR' },
+};
+
 export function productLink(productId: string): CrossLink | null {
-    const p = TEARDOWN_PRODUCTS.find((x) => x.id === productId);
-    return p ? { kind: 'product', id: productId, label: p.name, href: productHref(productId) } : null;
+    const t = FACTORY_TEARDOWN_TARGETS[productId];
+    const m = t ? getModel(t.robotId) : undefined;
+    if (!t || !m) return null;
+    return { kind: 'product', id: productId, label: t.label ?? m.name, href: teardownHref({ robotId: m.id, componentId: t.componentId, mode: t.componentId ? 'explore' : undefined }) };
 }
 
 export function termLink(termId: string): CrossLink | null {

@@ -27,8 +27,8 @@ export const DASHBOARD_MODULES: DashboardModuleDefinition[] = [
     },
     {
         number: 3, id: 'product-teardowns', name: 'Product Teardowns', category: 'Knowledge and Reference', navGroup: 'Main Navigation', href: '/products', relatedHrefs: [], implementation: 'built', icon: 'nav-teardowns', progressSource: NONE,
-        description: 'Six products from the servo motor to the PLC cell: interactive schematic with rotate, zoom, explode and isolate, assembly hierarchy, part cards, key concepts and guided tours. 3D models are pending assets.',
-        mappingNote: 'Nav "Product Teardowns". Backend: Feature 4 plus Task 3 (product-teardowns/explorer, neutral module in product-teardowns/module, robotics config in product-teardowns/sector).',
+        description: 'Three supported robot models—the industrial articulated arm, collaborative arm and AMR—share component records, learning tours, platform-created 3D previews and explicitly bounded practice simulations.',
+        mappingNote: 'Nav "Product Teardowns". Robot library: 12 research families and their 3D robot models (robot-library), drawn with the neutral 3D module in product-teardowns/module.',
     },
     {
         number: 4, id: 'parts-explorer', name: 'Parts Explorer', category: 'Knowledge and Reference', navGroup: 'Main Navigation', href: '/parts', relatedHrefs: [], implementation: 'built', icon: 'nav-parts', progressSource: NONE,

@@ -27,6 +27,8 @@ export type Shape =
      * A prism: a closed outline in the part's X-Z plane (with optional holes), extruded along Y
      * and centred on Y = 0. Bevel rounds the edges by that amount; the total length stays depth.
      */
+    /** A round tube swept along a smooth curve through the points (cables, hoses), in the part's own frame. */
+    | { kind: 'sweep'; points: Vec3[]; radius: number; segments?: number; radialSegments?: number }
     | { kind: 'extrude'; outline: [number, number][]; holes?: [number, number][][]; depth: number; bevel?: number; curveSegments?: number };
 
 export interface MaterialSpec {

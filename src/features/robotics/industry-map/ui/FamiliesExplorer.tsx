@@ -5,11 +5,10 @@ import { Link } from '@/features/sector-shell/nav';
 import { Block, Chips, EvidenceChip, Field, SelectButton, Sources } from '../../ui/evidence';
 import { EmptyState } from '../../ui/states';
 import type { FamilyCoverage } from '../schemas/explorer';
-import { productHref } from '../engine/hrefs';
 import { getRobotFamilyDetail } from '../queries/explorer';
 import { getCategoryOfFamily, getClassificationTree, getFamilyCategories, getSubtypeDetail } from '../queries/classification';
 import { partLink } from '../queries/factory';
-import { TEARDOWN_PRODUCTS } from '../../product-teardowns/explorer/products';
+import { familiesForIndustryMapFamily, modelsByFamily, teardownHref } from '../../robot-library/catalogue';
 import { CrossLinkList, H2, Intro } from './shared';
 
 const COVERAGE_LABEL: Record<FamilyCoverage, string> = { 'research-detailed': 'Detailed research', 'overview-only': 'Overview only' };
@@ -85,7 +84,7 @@ function FamilyPanel({ familyId, onOpenSubtype, onOpenZone, onShowIn3D }: { fami
     const f = d.family;
     const category = getCategoryOfFamily(f.id)!;
     const detailed = f.coverage === 'research-detailed';
-    const products = TEARDOWN_PRODUCTS.filter((p) => p.robotFamilyId === f.id);
+    const libFamilies = familiesForIndustryMapFamily(f.id);
     const parts = d.components.map((c) => partLink(c.id)).filter((x): x is NonNullable<typeof x> => !!x);
     return (
         <div className="card p-5 min-w-0">
@@ -116,7 +115,7 @@ function FamilyPanel({ familyId, onOpenSubtype, onOpenZone, onShowIn3D }: { fami
                 </ul>
                 <p className="text-muted text-[12px] mt-2">Select a subtype to see what is recorded for it.</p>
             </Block>
-            <Block title="Visual reference">
+            <Block title="Supported robot models">
                 {onShowIn3D && FAMILY_3D[f.id] ? (
                     <>
                         <ul className="flex flex-wrap gap-2">
@@ -133,16 +132,27 @@ function FamilyPanel({ familyId, onOpenSubtype, onOpenZone, onShowIn3D }: { fami
                 ) : (
                     <p className="text-[14px]">No image or 3D asset is registered for this family.</p>
                 )}
-                {products.length > 0 && (
-                    <ul className="mt-1 flex flex-wrap gap-3 text-[14px]">
-                        {products.map((p) => (
-                            <li key={p.id}>
-                                <Link href={productHref(p.id)} className="text-accent underline font-semibold">
-                                    Open the {p.name} teardown
+                {libFamilies.length > 0 ? (
+                    <div className="mt-2 space-y-2">
+                        {libFamilies.map((lf) => (
+                            <div key={lf.id}>
+                                <Link href={teardownHref({ familyId: lf.id })} className="text-accent underline font-semibold text-[14px]">
+                                    {lf.name} in Product Teardowns
                                 </Link>
-                            </li>
+                                <ul className="mt-1 flex flex-wrap gap-3 text-[14px]">
+                                    {modelsByFamily(lf.id).map((m) => (
+                                        <li key={m.id}>
+                                            <Link href={teardownHref({ robotId: m.id })} className="text-accent underline">
+                                                Open the {m.name} workspace
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
                         ))}
-                    </ul>
+                    </div>
+                ) : (
+                    <p className="text-[14px] mt-1">Product Teardowns has no robot model for this family.</p>
                 )}
             </Block>
             <div className="mt-2">

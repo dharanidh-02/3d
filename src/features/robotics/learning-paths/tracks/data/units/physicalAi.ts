@@ -90,7 +90,7 @@ export const PHYSICAL_AI_UNITS: UnitDef[] = [
             t('Human and robot interaction', 'People demonstrate by guiding or teleoperating the robot, and a collaborative robot limits force and speed when it shares space with them.', ['Name one device that lets a person enable robot motion deliberately'], { components: ['force-torque-sensor', 'enabling-switch'], machines: ['M2'], refs: ['std-iso-10218-1'] }),
         ],
         activities: [
-            explore('product-teardown-exploration', 'product-teardowns', 'Explore the collaborative robot', ['Open Product Teardowns and choose the collaborative robot.', 'Step through its parts.', 'Find the parts that sense contact or torque.'], 'You can point to the parts that let a cobot detect contact.'),
+            explore('product-teardown-exploration', 'product-teardowns', 'Explore the collaborative robot', ['Open Product Teardowns, choose Collaborative Robots (Cobots) and open the cobot.', 'Step through its parts.', 'Find the parts that sense contact or torque.'], 'You can point to the parts that let a cobot detect contact.'),
         ],
         questions: [
             q('How does imitation learning train a policy?', ['From recorded demonstrations of the task', 'From the wiring diagram', 'From the motor nameplate', 'From random numbers only'], 0, 'The policy learns to reproduce demonstrated actions.'),

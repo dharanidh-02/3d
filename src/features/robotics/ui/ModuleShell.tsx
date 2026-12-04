@@ -82,12 +82,18 @@ export function ModuleShell({
     moduleId,
     header = 'compact',
     tutorClient = DEMO_TUTOR_CLIENT,
+    modeBar = true,
+    related: showRelated = true,
     children,
 }: {
     moduleId: string;
     /** full: name, description and status. compact: the module draws its own title. */
     header?: 'full' | 'compact';
     tutorClient?: TutorClient;
+    /** False hides the seven-mode bar, for a module that draws its own mode controls. */
+    modeBar?: boolean;
+    /** False hides the related modules, for a module whose workspace fills the window. */
+    related?: boolean;
     children: ReactNode;
 }) {
     const mod = DASHBOARD_MODULES.find((m) => m.id === moduleId);
@@ -134,7 +140,7 @@ export function ModuleShell({
                     </header>
                 )}
 
-                <ModeBar modes={modes} active={mode} onSelect={(m) => setMode((current) => selectMode(current, m, moduleId))} />
+                {modeBar && <ModeBar modes={modes} active={mode} onSelect={(m) => setMode((current) => selectMode(current, m, moduleId))} />}
 
                 {tutorLock && (
                     <p className="text-muted text-[13px]" role="status">
@@ -151,7 +157,7 @@ export function ModuleShell({
                     )}
                 </div>
 
-                {related.length > 0 && (
+                {showRelated && related.length > 0 && (
                     <section aria-label="Related modules" className="pt-2">
                         <h2 className="text-[13px] font-bold tracking-[0.08em] uppercase text-muted mb-3">Related modules</h2>
                         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

@@ -100,6 +100,17 @@ export const TEARDOWN_PRODUCTS: TeardownProductDefinition[] = [
     },
 ];
 
+/** Robot catalogue entries are the machine records linked to a researched robot family. */
+export function getRobotModelProducts(): TeardownProductDefinition[] {
+    return TEARDOWN_PRODUCTS
+        .filter((product) => product.kind === 'machine' && product.machineId !== null && product.robotFamilyId !== null)
+        .sort((a, b) => a.order - b.order);
+}
+
+export function getRobotModelProductsByFamily(familyId: string): TeardownProductDefinition[] {
+    return getRobotModelProducts().filter((product) => product.robotFamilyId === familyId);
+}
+
 /**
  * Servo motor internal structure. Parent placement is Inferred from the Feature 3 part
  * "location" text (windings are wound inside the stator slots; magnets are mounted in the

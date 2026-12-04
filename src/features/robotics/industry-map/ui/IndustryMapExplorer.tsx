@@ -26,6 +26,7 @@ import {
 } from '../queries/explorer';
 import { getFactoryObject, getSceneNode, getSceneNodes, getScenePath, getSceneRoot } from '../queries/factory';
 import { FamiliesExplorer } from './FamiliesExplorer';
+import { modelsForIndustry, teardownHref } from '../../robot-library/catalogue';
 import { FactoryExplorer } from './FactoryExplorer';
 import { FACTORY_NODES } from '../factory3d/scene';
 import { SCENE_GRAPH_TO_FACTORY } from '../factory3d/nodes';
@@ -36,6 +37,32 @@ import { H2, Intro, MapCrumbs, useExplored } from './shared';
 const kd = DEFAULT_KNOWLEDGE_DATASET;
 
 /* ---------------- Industry profile (part of the overview) ---------------- */
+
+/** Industry plus family leads to the matching robot models in Product Teardowns. */
+function TeardownModels({ industryId, familyIds }: { industryId: string; familyIds: string[] }) {
+    const rows = familyIds.map((fid) => ({ fid, name: getRobotFamilyById(fid)?.name ?? fid, models: modelsForIndustry(industryId, { industryMapFamilyId: fid }) })).filter((r) => r.models.length > 0);
+    if (rows.length === 0) return <p className="text-muted text-[14px]">Product Teardowns has no robot model recorded for this industry yet.</p>;
+    return (
+        <ul className="space-y-2 text-[14px]">
+            {rows.map((r) => (
+                <li key={r.fid}>
+                    <Link href={`/products?${new URLSearchParams({ industry: industryId, group: r.fid }).toString()}`} className="font-semibold text-accent underline">
+                        {r.name}
+                    </Link>
+                    <span className="text-muted">: </span>
+                    {r.models.map((m, i) => (
+                        <span key={m.id}>
+                            {i > 0 && ', '}
+                            <Link href={teardownHref({ robotId: m.id, industryId })} className="text-accent underline">
+                                {m.name}
+                            </Link>
+                        </span>
+                    ))}
+                </li>
+            ))}
+        </ul>
+    );
+}
 
 function IndustryProfile({ onOpenFamily }: { onOpenFamily: (id: string) => void }) {
     const [industryId, setIndustryId] = useState(kd.industries[0].id);
@@ -73,6 +100,9 @@ function IndustryProfile({ onOpenFamily }: { onOpenFamily: (id: string) => void 
                         ))}
                         {!p.robotFamilies.length && <p className="text-muted text-[14px]">None recorded.</p>}
                     </div>
+                </Block>
+                <Block title="Robot models in Product Teardowns">
+                    <TeardownModels industryId={industryId} familyIds={p.robotFamilies.map((f) => f.id)} />
                 </Block>
                 <Block title="Industrial applications (IFR classes)">
                     <Chips items={p.applications.map((a) => a.name)} />

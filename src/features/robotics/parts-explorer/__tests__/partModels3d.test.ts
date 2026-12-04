@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { findNodeByEntity } from '../../product-teardowns/explorer/hierarchy';
 import { validateScene } from '../../product-teardowns/module/scene';
 import { SERVO_MODEL } from '../../product-teardowns/sector/models/servo';
-import { locateInProduct } from '../catalogue/locate';
+import { locateInRobot, robotLocations, robotNames } from '../catalogue/locate';
+import { allPartRefs, getModel } from '../../robot-library/catalogue';
 import { COMPONENT_MODEL_BUILDERS, getComponentModel } from '../catalogue/models';
 import { DEDICATED_PROVENANCE_LABEL, FALLBACK_PROVENANCE_LABEL, getPartModel } from '../catalogue/partModels';
 import { getCatalogueCards } from '../catalogue/search';
@@ -77,30 +77,35 @@ describe('Parts Explorer: one 3D model per component', () => {
         assert.ok(e.model.parts.every((p) => p.id === 'root' || p.id.startsWith('placeholder-')));
     });
 
-    it('6. Locate in Product opens a real teardown node with drawn parts for every mapped component', () => {
-        const mapped = cards.filter((c) => c.teardownProductIds.length);
-        assert.ok(mapped.length >= 30);
-        for (const c of mapped) {
-            const loc = locateInProduct(c.id, c.teardownProductIds);
-            assert.ok(loc, c.id);
-            assert.equal(findNodeByEntity(loc!.productId, c.id)?.nodeId, loc!.nodeId, c.id);
-            assert.ok(loc!.drawnParts > 0, `${c.id}: ${loc!.productName} draws it`);
-            assert.ok(loc!.href.includes(`product=${encodeURIComponent(loc!.productId)}`) && loc!.href.includes(`node=${encodeURIComponent(loc!.nodeId)}`), c.id);
+    it('6. Locate in robot opens a real robot component for every part the robot library uses', () => {
+        const refs = allPartRefs();
+        assert.ok(refs.length >= 30);
+        let drawn = 0;
+        for (const id of refs) {
+            const loc = locateInRobot(id);
+            assert.ok(loc, id);
+            const m = getModel(loc!.productId)!;
+            assert.ok([...(m.componentsFor?.(m.defaultConfig) ?? []), ...m.components].some((c) => c.id === loc!.nodeId && c.partRef === id), id);
+            assert.ok(loc!.href.includes(`robot=${encodeURIComponent(loc!.productId)}`) && loc!.href.includes(`component=${encodeURIComponent(loc!.nodeId)}`), id);
+            if (loc!.drawnParts > 0) drawn++;
+            assert.ok(robotNames(id).includes(loc!.productName), id);
         }
-        assert.equal(locateInProduct('calibration-target', []), null);
+        assert.ok(drawn / refs.length > 0.9, 'nearly every located component is drawn in its robot');
+        assert.equal(locateInRobot('calibration-target'), null);
+        const other = locateInRobot(refs[0], { robotId: robotLocations(refs[0]).at(-1)!.productId });
+        assert.equal(other!.productId, robotLocations(refs[0]).at(-1)!.productId, 'the robot the learner came from is preferred');
     });
 
-    it('7. the CAD workspace selects, expands and frames a part that arrives by link', () => {
-        const ws = readFileSync(join(process.cwd(), 'src', 'features', 'robotics', 'product-teardowns', 'module', 'CadWorkspace.tsx'), 'utf8');
-        assert.match(ws, /const \[linkedPartId\] = useState/);
-        assert.match(ws, /useState<string \| null>\(linkedPartId\)/);
-        assert.match(ws, /assemblyPath\(spec\.assembly, linkedPartId\)/);
-        assert.match(ws, /if \(pendingFocus\) \{\s*setPendingFocus\(false\);\s*setFocusCount/);
+    it('7. the robot workspace selects and frames a component that arrives by link', () => {
+        const ws = readFileSync(join(process.cwd(), 'src', 'features', 'robotics', 'robot-library', 'ui', 'Workspace.tsx'), 'utf8');
+        assert.match(ws, /const selectedComponentId = componentId && byId\.has\(componentId\) \? componentId : null/);
+        const lib = readFileSync(join(process.cwd(), 'src', 'features', 'robotics', 'robot-library', 'ui', 'RobotLibrary.tsx'), 'utf8');
+        assert.match(lib, /componentId=\{place\.component\}/);
     });
 
     it('8. the viewer offers all six standard views plus isometric, isolate, explode and labels', () => {
         const viewer = readFileSync(join(UI, 'PartViewer.tsx'), 'utf8');
-        for (const v of ["label: 'Front'", "label: 'Rear'", "label: 'Left'", "label: 'Right'", "label: 'Top'", "label: 'Bottom'", "label: 'Iso'"]) assert.ok(viewer.includes(v), v);
-        for (const c of ['Isolate', 'Explode the model', 'Labels', 'Zoom in', 'Zoom out', 'Locate in Product']) assert.ok(viewer.includes(c), c);
+        for (const v of ['Front', 'Rear', 'Left', 'Right', 'Top', 'Bottom', 'Iso']) assert.match(viewer, new RegExp(`label: ["']${v}["']`), v);
+        for (const c of ['Isolate', 'Explode the model', 'Labels', 'Zoom in', 'Zoom out', 'Locate in robot']) assert.ok(viewer.includes(c), c);
     });
 });

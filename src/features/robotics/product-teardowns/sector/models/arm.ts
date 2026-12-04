@@ -16,6 +16,7 @@
 
 import type { SceneModel, ScenePart } from '../../module/scene';
 import { SIM_TICK_MS, clamp, pushEvent, type ControlView, type FaultScenario, type ProductSimulation, type Readout, type SimEvent } from '../../module/simulation';
+import { getComponentModel } from '../../../parts-explorer/catalogue/models';
 import { GENERIC_SIX_AXIS, POSE_PRESETS } from '../../../system-simulation/engine/robot';
 import { forwardKinematics } from '../../../system-simulation/engine/kinematics';
 import { MATERIALS, R, dhChainParts, jointDrive, nodeOf, zUpToScene } from './shared';
@@ -152,6 +153,89 @@ export const ARM_MODEL: SceneModel = {
     ],
 };
 
+export type ArmPracticeTool = 'parallel-gripper' | 'angular-gripper';
+
+export function armModelForTool(toolId: ArmPracticeTool): SceneModel {
+    const toolModel = getComponentModel(toolId);
+    if (!toolModel) throw new Error(`Missing 3D model for supported practice tool "${toolId}"`);
+
+    const prefix = `practice-tool-${toolId}`;
+    const mountId = `${prefix}-mount`;
+    const idFor = (id: string) => `${prefix}-${id}`;
+    const jawPivot = toolModel.parts.find((part) => part.id === 'ag-pivot');
+    const sourceJaws = toolId === 'angular-gripper'
+        ? toolModel.parts.filter((part) => part.id === 'ag-jaw-l' || part.id === 'ag-jaw-r')
+        : [];
+    const jawGroups: ScenePart[] = sourceJaws.map((part) => {
+        const x = part.position?.[0] ?? 0;
+        const pivotY = jawPivot?.position?.[1] ?? -0.3;
+        const pivotZ = jawPivot?.position?.[2] ?? 0;
+        return {
+            id: idFor(`${part.id}-pivot`),
+            parentId: mountId,
+            label: `${part.label} hinge`,
+            nodeId: null,
+            behaviour: 'rotating',
+            role: 'Practice pivot for the angular jaw.',
+            position: [x, pivotY, pivotZ],
+            motions: [{ kind: 'rotate', axis: 'z', channel: 'grip', scale: -Math.sign(x) * 0.45 }],
+        };
+    });
+    const toolParts = toolModel.parts
+        .filter((part) => part.id !== 'pg-part' && part.id !== 'tf-part')
+        .map((part): ScenePart => {
+            const x = part.position?.[0] ?? 0;
+            const parallelJaw = toolId === 'parallel-gripper' && (/^pg-jaw-/.test(part.id) || /^pg-finger-/.test(part.id));
+            const angularJaw = toolId === 'angular-gripper' && /^ag-jaw-/.test(part.id);
+            return {
+                ...part,
+                id: idFor(part.id),
+                parentId: angularJaw ? idFor(`${part.id}-pivot`) : part.parentId ? idFor(part.parentId) : mountId,
+                nodeId: null,
+                ...(angularJaw ? {
+                    position: [0, (part.position?.[1] ?? 0) - (jawPivot?.position?.[1] ?? -0.3), (part.position?.[2] ?? 0) - (jawPivot?.position?.[2] ?? 0)],
+                } : {}),
+                ...(parallelJaw ? {
+                    motions: [{ kind: 'translate' as const, axis: 'x' as const, channel: 'grip', scale: -Math.sign(x) * 0.6 }],
+                } : {}),
+                behaviour: parallelJaw ? 'translating' : angularJaw ? 'rotating' : part.behaviour,
+            };
+        });
+
+    return {
+        ...ARM_MODEL,
+        materials: { ...ARM_MODEL.materials, ...toolModel.materials },
+        provenance: `${ARM_MODEL.provenance} The selected ${toolId === 'parallel-gripper' ? 'parallel' : 'angular'} gripper uses the same platform-created component model as Parts Explorer; its flange fit and dimensions are not verified.`,
+        omissions: [...ARM_MODEL.omissions, 'Practice end-effector geometry is scaled and positioned for learning; flange fit, tool centre point and physical clearances are not validated.'],
+        parts: [
+            ...ARM_MODEL.parts
+                .filter((part) => !['gripper', 'finger-a', 'finger-b'].includes(part.id))
+                .map((part) => part.id === 'carried-part' ? { ...part, position: [0, 0, -0.1] as [number, number, number] } : part),
+            {
+                id: mountId,
+                parentId: 'f6',
+                label: 'Practice end-effector mount',
+                nodeId: null,
+                behaviour: 'equipment',
+                role: 'Positions a platform-created practice component model on the tool flange; fit is not verified.',
+                position: [0, 0, -0.04],
+                rotation: [90, 0, 0],
+                scale: 0.08,
+            },
+            ...jawGroups,
+            ...toolParts,
+        ],
+    };
+}
+
+export function configureArmModel(configuration: Record<string, string>): SceneModel {
+    const toolId = configuration['practice-end-effector'];
+    if (toolId !== 'parallel-gripper' && toolId !== 'angular-gripper') {
+        throw new Error(`Unsupported industrial arm practice end effector "${toolId ?? ''}"`);
+    }
+    return armModelForTool(toolId);
+}
+
 /* ---------------- Simulation ---------------- */
 
 export type ArmFault = 'j3-encoder' | 'j2-brake' | 'encoder-battery';
@@ -199,6 +283,7 @@ export interface ArmState {
     programIndex: number;
     dwellMs: number;
     grip: number;
+    toolId: ArmPracticeTool;
     carrying: boolean;
     /** Speed override in percent. */
     override: number;
@@ -311,6 +396,11 @@ function armAct(s: ArmState, id: string, value?: boolean | number | string): Arm
             return s.running ? ev({ ...s, running: false, target: [...s.q] }, 'Program stopped; the robot holds its position.') : s;
         case 'override':
             return { ...s, override: clamp(Math.round(Number(value) || 50), 5, 100) };
+        case 'grip': {
+            if (s.mode !== 'manual' || !s.enabling || !live(s) || s.running) return ev(s, 'Practice tool refused: select manual mode, hold the enabling device and stop the program.', 'warn');
+            const grip = clamp(Number(value) / 100, 0, 1);
+            return ev({ ...s, grip, carrying: grip >= 0.9 }, grip >= 0.9 ? 'Practice tool closed.' : 'Practice tool opened.');
+        }
         case 'gate': {
             const open = value === undefined ? !s.gateOpen : !!value;
             if (open === s.gateOpen) return s;
@@ -367,6 +457,7 @@ const FAULTS: FaultScenario[] = [
 function controls(s: ArmState): ControlView[] {
     const jogReason = s.mode !== 'manual' ? 'Jogging is done in manual mode.' : !s.power ? 'Switch the power on first.' : !s.enabling ? 'Hold the enabling device.' : !live(s) ? 'Switch the motors on.' : s.positionLost ? 'Master the axes first.' : null;
     const motorsReason = !s.power ? 'Switch the power on first.' : s.estop ? 'Release the emergency stop and reset.' : s.trip ? 'Reset the fault first.' : s.mode === 'manual' && !s.enabling ? 'Hold the enabling device.' : s.mode === 'auto' && s.gateOpen ? 'Close the guard gate.' : null;
+    const toolReason = s.mode !== 'manual' ? 'Select manual (teach) mode.' : !s.enabling ? 'Hold the enabling device.' : !live(s) ? 'Switch the motors on.' : s.running ? 'Stop the program first.' : null;
     return [
         { id: 'power', label: 'Controller power', kind: 'toggle', group: 'Controller', value: s.power, disabledReason: null },
         { id: 'mode', label: 'Operating mode', kind: 'choice', group: 'Controller', value: s.mode, options: [{ id: 'manual', label: 'Manual (teach)' }, { id: 'auto', label: 'Automatic' }], disabledReason: null },
@@ -376,6 +467,7 @@ function controls(s: ArmState): ControlView[] {
         ...MODEL.joints.map(
             (j, k): ControlView => ({ id: `j${k + 1}`, label: j.name, kind: 'slider', group: 'Teach pendant', value: Math.round(deg(s.target[k])), min: Math.round(deg(j.min)), max: Math.round(deg(j.max)), step: 1, unit: '°', disabledReason: jogReason, practice: true }),
         ),
+        { id: 'grip', label: s.toolId === 'angular-gripper' ? 'Jaw position' : 'Jaw opening', kind: 'slider', group: 'Practice tool', value: Math.round(s.grip * 100), min: 0, max: 100, step: 5, unit: '%', disabledReason: toolReason, practice: true },
         { id: 'pose', label: 'Move to pose', kind: 'choice', group: 'Teach pendant', value: '', options: POSE_PRESETS.map((p) => ({ id: p.id, label: p.name })), disabledReason: jogReason },
         { id: 'cycle-start', label: 'Cycle start', kind: 'button', group: 'Program', disabledReason: s.mode !== 'auto' ? 'Select automatic mode.' : !live(s) ? 'Switch the motors on.' : s.running ? 'Running.' : null },
         { id: 'cycle-stop', label: 'Cycle stop', kind: 'button', group: 'Program', disabledReason: s.running ? null : 'Not running.' },
@@ -413,6 +505,7 @@ function readouts(s: ArmState): Readout[] {
         { label: 'Brakes released', value: `${released} of 6`, tone: released === 6 ? 'good' : released > 0 ? 'warn' : undefined },
         { label: 'Speed', value: `${Math.round(effectiveShare(s) * 100)}% of full speed${s.mode === 'manual' ? ' (manual limit)' : ''}`, practice: true },
         { label: 'Program step', value: s.mode === 'auto' && s.running ? `${s.programIndex + 1} of ${ARM_PROGRAM.length}: ${ARM_PROGRAM[s.programIndex].name}` : 'Not running' },
+        { label: 'Practice end effector', value: s.toolId === 'angular-gripper' ? 'Angular gripper' : 'Parallel gripper' },
         { label: 'Cycles completed', value: `${s.cycles}${s.lastCycleMs !== null ? `, last ${(s.lastCycleMs / 1000).toFixed(1)} s` : ''}`, practice: true },
         { label: 'Guard gate', value: s.gateOpen ? 'Open' : 'Closed', tone: s.gateOpen ? 'warn' : 'good' },
         { label: 'Encoder positions', value: s.positionLost ? 'Lost: master the axes' : s.fault === 'encoder-battery' ? 'Valid, backup battery low' : 'Valid', tone: s.positionLost ? 'bad' : s.fault === 'encoder-battery' ? 'warn' : 'good' },
@@ -505,6 +598,7 @@ export const ARM_SIM: ProductSimulation<ArmState> = {
         programIndex: 0,
         dwellMs: 0,
         grip: 0,
+        toolId: 'parallel-gripper',
         carrying: false,
         override: 50,
         cycles: 0,
@@ -516,6 +610,22 @@ export const ARM_SIM: ProductSimulation<ArmState> = {
     }),
     step: armStep,
     act: armAct,
+    configure: (s, configuration) => {
+        const toolId = configuration['practice-end-effector'];
+        if (toolId !== 'parallel-gripper' && toolId !== 'angular-gripper') {
+            return { state: s, accepted: false, message: 'Choose a supported practice gripper from the component library.' };
+        }
+        if (s.motors || s.running) {
+            return { state: s, accepted: false, message: 'Stop the program and switch the motors off before changing the practice end effector.' };
+        }
+        if (s.toolId === toolId) return { state: s, accepted: true, message: 'This practice end effector is already applied.' };
+        const name = toolId === 'angular-gripper' ? 'Angular gripper' : 'Parallel gripper';
+        return {
+            state: ev({ ...s, toolId, grip: 0, carrying: false }, `Practice end effector changed to ${name}; tool state reset.`, 'good'),
+            accepted: true,
+            message: `${name} applied to the practice model. Gripper motion uses the shared grip channel.`,
+        };
+    },
     controls,
     readouts,
     channels,

@@ -124,7 +124,7 @@ export const AUTOMATION_UNITS: UnitDef[] = [
         ],
         activities: [
             explore('knowledge-exploration', 'reference-library', 'Read the IEC 61131-3 entry', ['Open the Reference Library and go to standards.', 'Open IEC 61131-3.', 'Note what the standard covers.'], 'You can say what IEC 61131-3 standardises.'),
-            explore('product-teardown-exploration', 'product-teardowns', 'Explore the PLC cell', ['Open Product Teardowns and choose the PLC cell.', 'Step through its parts.', 'Find the controller, the I/O and the operator panel.'], 'You can find the PLC, its I/O and the HMI in a complete cell.'),
+            explore('product-teardown-exploration', 'product-teardowns', 'Explore the robot control cabinet', ['Open Product Teardowns, choose Articulated Industrial Robots and open the 6-axis articulated arm.', 'In Explore, select the robot controller in the assembly tree.', 'Find the controller, the servo drives, the safety controller and the teach pendant.'], 'You can find the controller, the drives, the safety logic and the operator pendant of a robot cell.'),
             lab('exp-plc-conveyor-sort', 'plc-programming-exercise'),
             lab('exp-plc-stuck-sequence', 'plc-programming-exercise'),
         ],
@@ -199,7 +199,7 @@ export const AUTOMATION_UNITS: UnitDef[] = [
             t('Interlocks in the sequence', 'A process interlock prevents a wrong machine action; a safety function protects people and must be built from safety-rated devices.', ['Give one example of a process interlock and one of a safety function']),
         ],
         activities: [
-            explore('product-teardown-exploration', 'product-teardowns', 'Explore the safety laser scanner', ['Open Product Teardowns and choose the safety laser scanner.', 'Step through its parts.', 'Read how it detects a person and what it signals.'], 'You can explain what a safety scanner detects and what it sends to the safety logic.'),
+            explore('product-teardown-exploration', 'product-teardowns', 'Explore the safety laser scanner', ['Open Product Teardowns, choose Industrial Mobile Robots and open the AMR.', 'In Explore, select the front safety laser scanner.', 'Open its Parts Explorer record and read how it detects a person and what it signals.'], 'You can explain what a safety scanner detects and what it sends to the safety logic.'),
             lab('exp-safety-scanner-field-sizing', 'engineering-calculation'),
             lab('exp-safety-estop-interlock-validation', 'safety-exercise'),
         ],
